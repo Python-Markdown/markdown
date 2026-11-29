@@ -16,6 +16,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix cubic processing time in the `legacy_attrs` extension for text with many
+  `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
   matching PHP Markdown Extra: an indented definition nested in another
   footnote's content now remains as text in the parent footnote instead of
