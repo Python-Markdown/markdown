@@ -662,6 +662,8 @@ class DelimiterProcessor(InlineProcessor):
         self.stack: list[tuple[int, int, bool, int, int]] = []
         # Position of every delimiter token (valid or not) encountered while pairing, in ascending order.
         self.positions: list[int] = []
+        # For each token and run length, how deep the last failed rule of 3 search went and the entry at that depth.
+        self.searched: dict[tuple[str, int], tuple[int, tuple[int, int, bool, int, int]]] = {}
         self.tokens: list[str] = []
         self.delimiters: dict[str, Delimiter] = {}
         self.cache_index = 0
@@ -710,6 +712,7 @@ class DelimiterProcessor(InlineProcessor):
         self.cache.clear()
         self.stack.clear()
         self.positions.clear()
+        self.searched.clear()
         self.cache_index = 0
         self.cache_pos = 0
         self.remainder = None
@@ -994,12 +997,23 @@ class DelimiterProcessor(InlineProcessor):
                 stack and is_ambiguous and current != last and
                 self.rule_of_3(stack[-1][3], current)
             ):
-                for i in range(len(stack) - 2, -1, -1):
+                # Skip the entries an earlier search for this length already ruled out. They are unchanged
+                # as long as the last of them is still in place, as entries are only ever appended or popped.
+                lowest = 0
+                key = (token, current)
+                if key in self.searched:
+                    depth, entry = self.searched[key]
+                    if depth < len(stack) and stack[depth - 1] is entry:
+                        lowest = depth
+                for i in range(len(stack) - 2, lowest - 1, -1):
                     if stack[i][-1] == current and not self.rule_of_3(stack[i][3], current):
                         while len(stack) > i + 1:
                             stack.pop()
                         last = current
                         break
+                else:
+                    if len(stack) > 1:
+                        self.searched[key] = (len(stack) - 1, stack[-2])
 
             # Find closing tokens
             # Looking for:
@@ -1115,6 +1129,12 @@ class LinkInlineProcessor(InlineProcessor):
     """ Return a link element from the given match. """
     RE_LINK = re.compile(r'''\(\s*(?:(<[^<>]*>)\s*(?:('[^']*'|"[^"]*")\s*)?\))?''', re.DOTALL | re.UNICODE)
     RE_TITLE_CLEAN = re.compile(r'\s')
+
+    def __init__(self, pattern: str, md: Markdown | None = None):
+        super().__init__(pattern, md)
+        # The text `getText` last saw and the closing bracket for each index of it.
+        self._bracket_data: str | None = None
+        self._bracket_ends: list[int | None] = []
 
     def handleMatch(self, m: re.Match[str], data: str) -> tuple[etree.Element | None, int | None, int | None]:
         """ Return an `a` [`Element`][xml.etree.ElementTree.Element] or `(None, None, None)`. """
@@ -1258,19 +1278,38 @@ class LinkInlineProcessor(InlineProcessor):
         resolving nested square brackets.
 
         """
-        bracket_count = 1
-        text = []
-        for pos in range(index, len(data)):
-            c = data[pos]
-            if c == ']':
-                bracket_count -= 1
-            elif c == '[':
-                bracket_count += 1
-            index += 1
-            if bracket_count == 0:
-                break
-            text.append(c)
-        return ''.join(text), index, bracket_count == 0
+        # Scanning forward from every `[` is quadratic when the brackets do not
+        # close, so find the closing bracket for every index of `data` at once.
+        if self._bracket_data is not data:
+            self._bracket_data = data
+            self._bracket_ends = self._findBracketEnds(data)
+        end = self._bracket_ends[index]
+        if end is None:
+            return data[index:], len(data), False
+        return data[index:end - 1], end, True
+
+    @staticmethod
+    def _findBracketEnds(data: str) -> list[int | None]:
+        """
+        For each index of `data`, return the index just past the `]` which closes an
+        opening bracket before that index, or `None` if the bracket never closes.
+
+        """
+        ends: list[int | None] = [None] * (len(data) + 1)
+        depth = 0
+        # `stack` holds the indexes still waiting for a closing bracket. The bracket
+        # depth before each one is strictly increasing from bottom to top.
+        stack: list[tuple[int, int]] = []
+        for pos in range(len(data) + 1):
+            while stack and depth < stack[-1][1]:
+                ends[stack.pop()[0]] = pos
+            stack.append((pos, depth))
+            if pos < len(data):
+                if data[pos] == '[':
+                    depth += 1
+                elif data[pos] == ']':
+                    depth -= 1
+        return ends
 
 
 class ImageInlineProcessor(LinkInlineProcessor):
