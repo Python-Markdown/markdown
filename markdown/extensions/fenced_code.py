@@ -133,9 +133,11 @@ class FencedBlockPreprocessor(Preprocessor):
                     # Combine classes with `cssclass`. Ensure `cssclass` is at end
                     # as Pygments appends a suffix under certain circumstances.
                     # Ignore ID as Pygments does not offer an option to set it.
+                    # Escape the classes as neither `CodeHilite` nor Pygments
+                    # escapes `cssclass` when writing the `class` attribute.
                     if classes:
                         local_config['css_class'] = '{} {}'.format(
-                            ' '.join(classes),
+                            _escape_attrib_html(' '.join(classes)),
                             local_config['css_class']
                         )
                     highliter = CodeHilite(

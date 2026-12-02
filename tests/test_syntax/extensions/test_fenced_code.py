@@ -984,6 +984,32 @@ class TestFencedCodeWithCodehilite(TestCase):
             extensions=['codehilite', 'fenced_code']
         )
 
+    def testFencedClassesEscaped(self):
+        # Classes passed on to `codehilite` are escaped like the classes of a block rendered without it.
+        if has_pygments:
+            expected = (
+                '<div class="x&quot;&gt;&lt;i&gt;y&lt;/i&gt; codehilite"><pre><span></span>'
+                '<code><span class="c1"># Some python code</span>\n'
+                '</code></pre></div>'
+            )
+        else:
+            expected = (
+                '<pre class="x&quot;&gt;&lt;i&gt;y&lt;/i&gt; codehilite">'
+                '<code class="language-python"># Some python code\n'
+                '</code></pre>'
+            )
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ``` { .python .x"><i>y</i> }
+                # Some python code
+                ```
+                '''
+            ),
+            expected,
+            extensions=['codehilite', 'fenced_code']
+        )
+
     def testFencedLanguageAttrLinenums(self):
         if has_pygments:
             expected = (
