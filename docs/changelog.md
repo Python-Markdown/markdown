@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix quadratic processing time in the `fenced_code` extension for unclosed
+  fences, invalid opening fence lines with many spaces, and unclosed `hl_lines`
+  quotes.
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
