@@ -1438,7 +1438,7 @@ class AutomailInlineProcessor(InlineProcessor):
         """ Return an [`Element`][xml.etree.ElementTree.Element] containing a `mailto` link  of `group(1)`. """
         el = etree.Element('a')
         email = self.unescape(m.group(1))
-        if email.startswith("mailto:"):
+        if email.lower().startswith("mailto:"):
             email = email[len("mailto:"):]
 
         def codepoint2name(code: int) -> str:

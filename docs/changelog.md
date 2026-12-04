@@ -16,6 +16,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix a doubled `mailto:` in automatic email links which write the scheme in
+  upper or mixed case, such as `<MAILTO:foo@example.com>`.
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
