@@ -58,7 +58,7 @@ class TestCodeHiliteClass(TestCase):
         if has_pygments:
             # Odd result as no `lang` given and a single comment is not enough for guessing.
             expected = (
-                '<div class="codehilite"><pre><span></span><code><span class="err"># A Code Comment</span>\n'
+                '<div class="codehilite"><pre><span></span><code># A Code Comment\n'
                 '</code></pre></div>'
             )
         else:
@@ -87,7 +87,7 @@ class TestCodeHiliteClass(TestCase):
     def test_codehilite_guess_lang_plain_text(self):
         if has_pygments:
             expected = (
-                '<div class="codehilite"><pre><span></span><code><span class="err">plain text</span>\n'
+                '<div class="codehilite"><pre><span></span><code>plain text\n'
                 '</code></pre></div>'
             )
         else:
@@ -100,12 +100,10 @@ class TestCodeHiliteClass(TestCase):
 
     def test_codehilite_set_lang(self):
         if has_pygments:
-            # Note an extra `<span class="x">` is added to end of code block when `lang` explicitly set.
-            # Compare with expected output for `test_guess_lang`. Not sure why this happens.
             expected = (
                 '<div class="codehilite"><pre><span></span><code><span class="cp">&lt;?php</span> '
                 '<span class="k">print</span><span class="p">(</span><span class="s2">&quot;Hello World&quot;</span>'
-                '<span class="p">);</span> <span class="cp">?&gt;</span><span class="x"></span>\n'
+                '<span class="p">);</span> <span class="cp">?&gt;</span>\n'
                 '</code></pre></div>'
             )
         else:
@@ -168,10 +166,10 @@ class TestCodeHiliteClass(TestCase):
     def test_codehilite_linenos_true(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr><td class="linenos"><div class="linenodiv"><pre>1</pre></div>'
-                '</td><td class="code"><div class="codehilite"><pre><span></span><code>plain text\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '<div class="codehilite"><table class="codehilitetable"><tr><td class="linenos">'
+                '<div class="linenodiv"><pre><span class="normal">1</span></pre></div>'
+                '</td><td class="code"><div><pre><span></span><code>plain text\n'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -209,10 +207,10 @@ class TestCodeHiliteClass(TestCase):
     def test_codehilite_linenos_table(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr><td class="linenos"><div class="linenodiv"><pre>1</pre></div>'
-                '</td><td class="code"><div class="codehilite"><pre><span></span><code>plain text\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '<div class="codehilite"><table class="codehilitetable"><tr><td class="linenos">'
+                '<div class="linenodiv"><pre><span class="normal">1</span></pre></div>'
+                '</td><td class="code"><div><pre><span></span><code>plain text\n'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -237,10 +235,10 @@ class TestCodeHiliteClass(TestCase):
     def test_codehilite_linenums_true(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr><td class="linenos"><div class="linenodiv"><pre>1</pre></div>'
-                '</td><td class="code"><div class="codehilite"><pre><span></span><code>plain text\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '<div class="codehilite"><table class="codehilitetable"><tr><td class="linenos">'
+                '<div class="linenodiv"><pre><span class="normal">1</span></pre></div>'
+                '</td><td class="code"><div><pre><span></span><code>plain text\n'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -275,6 +273,20 @@ class TestCodeHiliteClass(TestCase):
             )
         self.assertOutputEquals('plain text', expected, lang='text', css_class='override')
 
+    def test_codehilite_set_cssclass_escaped(self):
+        if has_pygments:
+            # Pygments escapes `cssclass` itself as of version 2.20.0.
+            expected = (
+                '<div class="over&quot;&gt;&lt;i&gt;ride"><pre><span></span><code>plain text\n'
+                '</code></pre></div>'
+            )
+        else:
+            expected = (
+                '<pre class="over&quot;&gt;&lt;i&gt;ride"><code class="language-text">plain text\n'
+                '</code></pre>'
+            )
+        self.assertOutputEquals('plain text', expected, lang='text', cssclass='over"><i>ride')
+
     def test_codehilite_linenostart(self):
         if has_pygments:
             expected = (
@@ -293,9 +305,9 @@ class TestCodeHiliteClass(TestCase):
         if has_pygments:
             expected = (
                 '<div class="codehilite"><pre><span></span><code>'
-                '<span class="linenos">1</span><span class="hll">line 1\n'
+                '<span class="hll"><span class="linenos">1</span>line 1\n'
                 '</span><span class="linenos">2</span>line 2\n'
-                '<span class="linenos">3</span><span class="hll">line 3\n'
+                '<span class="hll"><span class="linenos">3</span>line 3\n'
                 '</span></code></pre></div>'
             )
         else:
@@ -385,7 +397,7 @@ class TestCodeHiliteExtension(TestCase):
         if has_pygments:
             # Odd result as no `lang` given and a single comment is not enough for guessing.
             expected = (
-                '<div class="codehilite"><pre><span></span><code><span class="err"># A Code Comment</span>\n'
+                '<div class="codehilite"><pre><span></span><code># A Code Comment\n'
                 '</code></pre></div>'
             )
         else:
@@ -402,12 +414,11 @@ class TestCodeHiliteExtension(TestCase):
     def testLinenumsTrue(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr>'
-                '<td class="linenos"><div class="linenodiv"><pre>1</pre></div></td>'
-                '<td class="code"><div class="codehilite"><pre><span></span>'
-                '<code><span class="err"># A Code Comment</span>\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '<div class="codehilite"><table class="codehilitetable"><tr>'
+                '<td class="linenos"><div class="linenodiv"><pre><span class="normal">1</span></pre></div></td>'
+                '<td class="code"><div><pre><span></span>'
+                '<code># A Code Comment\n'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -443,7 +454,7 @@ class TestCodeHiliteExtension(TestCase):
     def testLinenumsNone(self):
         if has_pygments:
             expected = (
-                '<div class="codehilite"><pre><span></span><code><span class="err"># A Code Comment</span>\n'
+                '<div class="codehilite"><pre><span></span><code># A Code Comment\n'
                 '</code></pre></div>'
             )
         else:
@@ -460,12 +471,11 @@ class TestCodeHiliteExtension(TestCase):
     def testLinenumsNoneWithShebang(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr>'
-                '<td class="linenos"><div class="linenodiv"><pre>1</pre></div></td>'
-                '<td class="code"><div class="codehilite"><pre><span></span>'
+                '<div class="codehilite"><table class="codehilitetable"><tr>'
+                '<td class="linenos"><div class="linenodiv"><pre><span class="normal">1</span></pre></div></td>'
+                '<td class="code"><div><pre><span></span>'
                 '<code><span class="c1"># A Code Comment</span>\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -656,7 +666,7 @@ class TestCodeHiliteExtension(TestCase):
         if has_pygments:
             # Odd result as no `lang` given and a single comment is not enough for guessing.
             expected = (
-                '<div class="codehilite"><pre><span></span><code><span class="err"># A Code Comment</span>\n'
+                '<div class="codehilite"><pre><span></span><code># A Code Comment\n'
                 '</code></pre></div>'
             )
         else:
@@ -674,12 +684,12 @@ class TestCodeHiliteExtension(TestCase):
         if has_pygments:
             # See also: https://github.com/Python-Markdown/markdown/issues/1240
             expected = (
-                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%; margin: 0;">'
-                '<span></span><code><span style="color: #999999; font-style: italic"># First Code Block</span>\n'
+                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%;">'
+                '<span></span><code><span style="color: #ABABAB; font-style: italic"># First Code Block</span>\n'
                 '</code></pre></div>\n\n'
                 '<p>Normal paragraph</p>\n'
-                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%; margin: 0;">'
-                '<span></span><code><span style="color: #999999; font-style: italic"># Second Code Block</span>\n'
+                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%;">'
+                '<span></span><code><span style="color: #ABABAB; font-style: italic"># Second Code Block</span>\n'
                 '</code></pre></div>'
             )
         else:
@@ -731,7 +741,7 @@ class TestCodeHiliteExtension(TestCase):
         if has_pygments:
             expected = (
                 '<div class="codehilite"><pre><span></span>'
-                '<code class="language-js+php"><span class="cp">&lt;?php</span> '
+                '<code class="language-javascript+php"><span class="cp">&lt;?php</span> '
                 '<span class="k">print</span><span class="p">(</span>'
                 '<span class="s2">&quot;Hello World&quot;</span>'
                 '<span class="p">);</span> <span class="cp">?&gt;</span>\n'
