@@ -29,9 +29,12 @@ See the [Contributing Guide](contributing.md) for details.
 * The `fenced_code` extension no longer raises `TypeError` for boolean options (e.g.
   `linenums=true`) set with `attr_list` when `codehilite` is not enabled. The values
   are now serialized like any other attribute (#1713).
-* Escape additional classes of a fenced code block when the `fenced_code`
-  extension passes them to the `codehilite` extension, to maintain consistency
-  with the output when `codehilite` is not enabled.
+* The `codehilite` extension now escapes the CSS class of its non-Pygments
+  output, so that additional classes of a fenced code block are escaped when
+  `fenced_code` passes them on as `css_class`, matching the output when
+  `codehilite` is not enabled. Pygments escapes `cssclass` itself as of version
+  2.20.0, so users who rely on Pygments should update to at least that version
+  to have class names properly escaped.
 
 ## [3.11.4] - 2026-11-25
 

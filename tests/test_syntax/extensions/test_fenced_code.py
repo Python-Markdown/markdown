@@ -985,7 +985,8 @@ class TestFencedCodeWithCodehilite(TestCase):
         )
 
     def testFencedClassesEscaped(self):
-        # Classes passed on to `codehilite` are escaped like the classes of a block rendered without it.
+        # Classes passed on to `codehilite` as `css_class` are escaped like the classes of a block
+        # rendered without it. With Pygments, the escaping is done by Pygments itself.
         if has_pygments:
             expected = (
                 '<div class="x&quot;&gt;&lt;i&gt;y&lt;/i&gt; codehilite"><pre><span></span>'
@@ -1013,12 +1014,11 @@ class TestFencedCodeWithCodehilite(TestCase):
     def testFencedLanguageAttrLinenums(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr>'
-                '<td class="linenos"><div class="linenodiv"><pre>1</pre></div></td>'
-                '<td class="code"><div class="codehilite"><pre><span></span>'
+                '<div class="codehilite"><table class="codehilitetable"><tr>'
+                '<td class="linenos"><div class="linenodiv"><pre><span class="normal">1</span></pre></div></td>'
+                '<td class="code"><div><pre><span></span>'
                 '<code><span class="c1"># Some python code</span>\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -1066,8 +1066,8 @@ class TestFencedCodeWithCodehilite(TestCase):
         if has_pygments:
             expected = (
                 '<div class="codehilite" style="background: #f8f8f8">'
-                '<pre style="line-height: 125%; margin: 0;"><span></span><code>'
-                '<span style="color: #408080; font-style: italic"># Some python code</span>\n'
+                '<pre style="line-height: 125%;"><span></span><code>'
+                '<span style="color: #3D7B7B; font-style: italic"># Some python code</span>\n'
                 '</code></pre></div>'
             )
         else:
@@ -1091,12 +1091,12 @@ class TestFencedCodeWithCodehilite(TestCase):
         if has_pygments:
             # See also: https://github.com/Python-Markdown/markdown/issues/1240
             expected = (
-                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%; margin: 0;">'
-                '<span></span><code><span style="color: #999999; font-style: italic"># First Code Block</span>\n'
+                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%;">'
+                '<span></span><code><span style="color: #ABABAB; font-style: italic"># First Code Block</span>\n'
                 '</code></pre></div>\n\n'
                 '<p>Normal paragraph</p>\n'
-                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%; margin: 0;">'
-                '<span></span><code><span style="color: #999999; font-style: italic"># Second Code Block</span>\n'
+                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%;">'
+                '<span></span><code><span style="color: #ABABAB; font-style: italic"># Second Code Block</span>\n'
                 '</code></pre></div>'
             )
         else:
@@ -1135,8 +1135,9 @@ class TestFencedCodeWithCodehilite(TestCase):
     def testCustomPygmentsFormatter(self):
         if has_pygments:
             class CustomFormatter(pygments.formatters.HtmlFormatter):
-                def wrap(self, source, outfile):
-                    return self._wrap_div(self._wrap_code(source))
+                def wrap(self, source):
+                    # `HtmlFormatter.format_unencoded` applies `_wrap_div` around `wrap`.
+                    return self._wrap_code(source)
 
                 def _wrap_code(self, source):
                     yield 0, '<code>'
