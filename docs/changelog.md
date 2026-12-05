@@ -34,7 +34,7 @@ See the [Contributing Guide](contributing.md) for details.
   `fenced_code` passes them on as `css_class`, matching the output when
   `codehilite` is not enabled. Pygments escapes `cssclass` itself as of version
   2.20.0, so users who rely on Pygments should update to at least that version
-  to have class names properly escaped.
+  to have class names properly escaped (#1732).
 
 ## [3.11.4] - 2026-11-25
 
