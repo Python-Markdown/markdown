@@ -187,7 +187,7 @@ class CodeHilite:
             if classes:
                 class_str = ' class="{}"'.format(' '.join(classes))
             return '<pre class="{}"><code{}>{}\n</code></pre>\n'.format(
-                self.options['cssclass'],
+                _escape_attrib_html(self.options['cssclass']),
                 class_str,
                 txt
             )
