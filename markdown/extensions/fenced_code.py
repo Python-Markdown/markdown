@@ -27,7 +27,7 @@ from ..preprocessors import Preprocessor
 from .codehilite import CodeHilite, CodeHiliteExtension, parse_hl_lines
 from .attr_list import get_attrs_and_remainder, sanitize_name, AttrListExtension
 from ..util import parseBoolValue
-from ..serializers import _escape_attrib_html
+from ..serializers import _escape_attrib_html, BOOLEAN_ATTRIBUTES
 import re
 from typing import TYPE_CHECKING, Any, Iterable
 
@@ -102,6 +102,9 @@ class FencedBlockPreprocessor(Preprocessor):
             self.checked_for_deps = True
 
         text = "\n".join(lines)
+        # Collect the output in pieces, as rebuilding the full text after each block is quadratic.
+        pieces: list[str] = []
+        last = 0
         index = 0
         while 1:
             m = self.FENCED_BLOCK_RE.search(text, index)
@@ -157,19 +160,33 @@ class FencedBlockPreprocessor(Preprocessor):
                         # pairs were defined on the code block, and the `use_pygments` key was not set to `True`. The
                         # `use_pygments` key could be either set to `False` or not defined. It is omitted from output.
                         kv_pairs = ''.join(
-                            f' {sanitize_name(k)}="{_escape_attrib_html(v)}"'
+                            self._format_attr(k, v)
                             for k, v in config.items() if k != 'use_pygments'
                         )
                     code = self._escape(m.group('code'))
                     code = f'<pre{id_attr}{class_attr}><code{lang_attr}{kv_pairs}>{code}</code></pre>'
 
                 placeholder = self.md.htmlStash.store(code)
-                text = f'{text[:m.start()]}\n{placeholder}\n{text[m.end():]}'
+                pieces.append(f'{text[last:m.start()]}\n{placeholder}\n')
                 # Continue from after the replaced text in the next iteration.
-                index = m.start() + 1 + len(placeholder)
+                index = last = m.end()
             else:
                 break
-        return text.split("\n")
+        pieces.append(text[last:])
+        return "".join(pieces).split("\n")
+
+    def _format_attr(self, key: str, value: Any) -> str:
+        """ Serialize a key/value pair for the `code` element as the serializer would. """
+        key = sanitize_name(key)
+        if value is None:
+            return f' {key}'
+        if value is True:
+            if self.md.output_format == 'html' and key in BOOLEAN_ATTRIBUTES['html']:
+                return f' {key}'
+            return f' {key}="{key}"'
+        if value is False:
+            return ''
+        return f' {key}="{_escape_attrib_html(value)}"'
 
     def handle_attrs(
         self, attrs: Iterable[tuple[str, str | None]]
