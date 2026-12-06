@@ -18,6 +18,10 @@ See the [Contributing Guide](contributing.md) for details.
 
 * Fix a doubled `mailto:` in automatic email links which write the scheme in
   upper or mixed case, such as `<MAILTO:foo@example.com>` (#1733).
+* Fix quadratic rendering time for documents with many links or images, a
+  regression in 3.11.4. The closing bracket for each index of the text is now
+  found only when a link's bracket does not close, rather than once for every
+  link (#1664).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
