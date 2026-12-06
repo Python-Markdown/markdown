@@ -17,7 +17,7 @@ See the [Contributing Guide](contributing.md) for details.
 ### Fixed
 
 * An empty attribute list written with a colon, such as `{: }`, is left as text
-  like `{ }`, instead of adding an attribute named `:`.
+  like `{ }`, instead of adding an attribute named `:` (#1734).
 * Fix a doubled `mailto:` in automatic email links which write the scheme in
   upper or mixed case, such as `<MAILTO:foo@example.com>` (#1733).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
