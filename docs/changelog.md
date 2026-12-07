@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix code spans after a run of backticks with no closing run of the same length
+  in `BacktickInlineProcessor`, and no longer rescan the text for each such run
+  (#1686).
 * Fix a doubled `mailto:` in automatic email links which write the scheme in
   upper or mixed case, such as `<MAILTO:foo@example.com>` (#1733).
 * Fix quadratic rendering time for documents with many links or images, a
