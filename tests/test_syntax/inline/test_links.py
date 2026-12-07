@@ -177,6 +177,13 @@ class TestInlineLinks(TestCase):
             '<p>' + '[[' * 10000 + '<a href="http://link.com">Text</a></p>'
         )
 
+    def test_many_links(self):
+        # Each link used to index the brackets in the rest of the text again.
+        self.assertMarkdownRenders(
+            '[Text](http://link.com)' * 10000,
+            '<p>' + '<a href="http://link.com">Text</a>' * 10000 + '</p>'
+        )
+
 
 class TestReferenceLinks(TestCase):
 
