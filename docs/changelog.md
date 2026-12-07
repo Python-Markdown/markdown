@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix quadratic processing time in the `fenced_code` extension for unclosed
+  fences, invalid opening fence lines with many spaces, and unclosed `hl_lines`
+  quotes (#1731).
 * Fix a doubled `mailto:` in automatic email links which write the scheme in
   upper or mixed case, such as `<MAILTO:foo@example.com>` (#1733).
 * Fix quadratic rendering time for documents with many links or images, a
