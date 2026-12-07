@@ -21,7 +21,7 @@ License: BSD (see LICENSE.md for details).
 
 from markdown.test_tools import TestCase
 from markdown import Markdown
-from markdown.extensions.toc import TocExtension, strip_tags, unique
+from markdown.extensions.toc import TocExtension, nest_toc_tokens, strip_tags, unique
 from markdown.extensions.attr_list import AttrListExtension
 from markdown.extensions.nl2br import Nl2BrExtension
 
@@ -468,6 +468,21 @@ class TestTOC(TestCase):
         self.assertEqual(
             ids,
             {'foo', 'foo_07'} | {f'foo_{i}' for i in range(1, 12)}
+        )
+
+    def testTOCNestManyTokens(self):
+        """
+        Each token is taken off the front of the list without moving the ones
+        waiting behind it.
+        """
+        count = 50000
+        tokens = nest_toc_tokens(
+            [{'level': 1, 'id': f'header_{i}', 'name': 'Header'} for i in range(count)]
+        )
+        self.assertEqual(len(tokens), count)
+        self.assertEqual(
+            tokens[-1],
+            {'level': 1, 'id': f'header_{count - 1}', 'name': 'Header', 'children': []}
         )
 
     def testManyHeadersWithSameText(self):

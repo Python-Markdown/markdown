@@ -21,6 +21,9 @@ See the [Contributing Guide](contributing.md) for details.
   (#1686).
 * Fix a doubled `mailto:` in automatic email links which write the scheme in
   upper or mixed case, such as `<MAILTO:foo@example.com>` (#1733).
+* The `toc` and `meta` extensions no longer take quadratic time in the number
+  of headings and meta-data lines. Both took their items off the front of a
+  list, which moves every item still waiting behind it (#1736).
 * Fix quadratic rendering time for documents with many links or images, a
   regression in 3.11.4. The closing bracket for each index of the text is now
   found only when a link's bracket does not close, rather than once for every
