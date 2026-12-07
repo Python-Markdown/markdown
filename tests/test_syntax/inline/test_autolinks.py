@@ -108,6 +108,15 @@ class TestAutomaticLinks(TestCase):
             '&#46;&#111;&#114;&#103;</a></p>'
         )
 
+    def test_mailto_email_address_in_any_case(self):
+        expected = (
+            '<p><a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#97;&#64;&#98;&#46;&#99;&#111;">'
+            '&#97;&#64;&#98;&#46;&#99;&#111;</a></p>'
+        )
+        for scheme in ('MAILTO:', 'Mailto:'):
+            with self.subTest(scheme=scheme):
+                self.assertMarkdownRenders('<{}a@b.co>'.format(scheme), expected)
+
     def test_email_address_with_ampersand(self):
         self.assertMarkdownRenders(
             '<bob&sue@example.com>',
