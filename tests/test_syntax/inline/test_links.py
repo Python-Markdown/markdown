@@ -175,6 +175,24 @@ class TestInlineLinks(TestCase):
         self.assertMarkdownRenders(
             '[a](' * 10000,
             '<p>' + '[a](' * 10000 + '</p>'
+    def test_unclosed_square_brackets(self):
+        self.assertMarkdownRenders(
+            '[[[Text](http://link.com) [more [text',
+            '<p>[[<a href="http://link.com">Text</a> [more [text</p>'
+        )
+
+    def test_many_unclosed_square_brackets(self):
+        # Each unclosed bracket used to rescan the rest of the text.
+        self.assertMarkdownRenders(
+            '[[' * 10000 + '[Text](http://link.com)',
+            '<p>' + '[[' * 10000 + '<a href="http://link.com">Text</a></p>'
+        )
+
+    def test_many_links(self):
+        # Each link used to index the brackets in the rest of the text again.
+        self.assertMarkdownRenders(
+            '[Text](http://link.com)' * 10000,
+            '<p>' + '<a href="http://link.com">Text</a>' * 10000 + '</p>'
         )
 
 

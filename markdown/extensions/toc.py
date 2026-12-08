@@ -28,6 +28,7 @@ from ..inlinepatterns import HTML_RE
 import re
 import html
 import unicodedata
+from collections import deque
 from copy import deepcopy
 import xml.etree.ElementTree as etree
 from typing import TYPE_CHECKING, Any, Iterator, MutableSet
@@ -208,9 +209,10 @@ def nest_toc_tokens(toc_list):
     """
 
     ordered_list = []
+    toc_list = deque(toc_list)
     if len(toc_list):
         # Initialize everything by processing the first entry
-        last = toc_list.pop(0)
+        last = toc_list.popleft()
         last['children'] = []
         levels = [last['level']]
         ordered_list.append(last)
@@ -218,7 +220,7 @@ def nest_toc_tokens(toc_list):
 
         # Walk the rest nesting the entries properly
         while toc_list:
-            t = toc_list.pop(0)
+            t = toc_list.popleft()
             current_level = t['level']
             t['children'] = []
 
@@ -400,16 +402,22 @@ class TocTreeprocessor(Treeprocessor):
                 name = strip_tags(innerhtml)
 
                 # Do not override pre-existing ids
-                if "id" not in el.attrib:
+                if not el.attrib.get("id"):
+                    # The `attr_list` extension writes bare attributes with a
+                    # value of None. A valueless id is no id at all, so a slug
+                    # is generated for it like for any other id-less heading.
                     el.attrib["id"] = unique(self.slugify(html.unescape(name), self.sep), used_ids, id_counters)
 
                 data_toc_label = ''
                 if 'data-toc-label' in el.attrib:
-                    data_toc_label = run_postprocessors(unescape(el.attrib['data-toc-label']), self.md)
-                    # Overwrite name with sanitized value of `data-toc-label`.
-                    name = escape_cdata(strip_tags(data_toc_label))
                     # Remove the data-toc-label attribute as it is no longer needed
-                    del el.attrib['data-toc-label']
+                    label = el.attrib.pop('data-toc-label')
+                    # The `attr_list` extension writes bare attributes with a value of
+                    # None. A valueless label is treated like a missing one.
+                    if label is not None:
+                        data_toc_label = run_postprocessors(unescape(label), self.md)
+                        # Overwrite name with sanitized value of `data-toc-label`.
+                        name = escape_cdata(strip_tags(data_toc_label))
 
                 if int(el.tag[-1]) >= self.toc_top and int(el.tag[-1]) <= self.toc_bottom:
                     toc_tokens.append({

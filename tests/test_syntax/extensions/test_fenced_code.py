@@ -455,6 +455,133 @@ class TestFencedCode(TestCase):
             extensions=['fenced_code', 'attr_list']
         )
 
+    def testFencedCodeBooleanAttrsWithoutCodehilite(self):
+        # Boolean options are serialized like `attr_list` attributes when `codehilite` is not enabled (#1713).
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ```{.py linenums=true}
+                # Some python code
+                ```
+                '''
+            ),
+            self.dedent(
+                '''
+                <pre><code class="language-py" linenums="linenums"># Some python code
+                </code></pre>
+                '''
+            ),
+            extensions=['fenced_code', 'attr_list']
+        )
+
+    def testFencedCodeFalseBooleanAttrWithoutCodehilite(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ```{.py linenums=false}
+                # Some python code
+                ```
+                '''
+            ),
+            self.dedent(
+                '''
+                <pre><code class="language-py"># Some python code
+                </code></pre>
+                '''
+            ),
+            extensions=['fenced_code', 'attr_list']
+        )
+
+    def testFencedCodeBooleanAttrsHtmlOutput(self):
+        # Only `linenums` is parsed as a boolean; other values stay strings.
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ```{.py hidden=true linenums=true}
+                # Some python code
+                ```
+                '''
+            ),
+            self.dedent(
+                '''
+                <pre><code class="language-py" hidden="true" linenums="linenums"># Some python code
+                </code></pre>
+                '''
+            ),
+            extensions=['fenced_code', 'attr_list'],
+            output_format='html'
+        )
+
+    def testFencedCodeValuelessAttrWithoutCodehilite(self):
+        # A valueless attribute is written with its name as the value, like `attr_list` does.
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ```{.py data-foo}
+                # Some python code
+                ```
+                '''
+            ),
+            self.dedent(
+                '''
+                <pre><code class="language-py" data-foo="data-foo"># Some python code
+                </code></pre>
+                '''
+            ),
+            extensions=['fenced_code', 'attr_list']
+        )
+
+    def testFencedCodeBooleanAndStringAttrsMixed(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ```{.py linenums=true title="a & b" guess_lang=false}
+                # Some python code
+                ```
+                '''
+            ),
+            self.dedent(
+                '''
+                <pre><code class="language-py" linenums="linenums" title="a &amp; b"># Some python code
+                </code></pre>
+                '''
+            ),
+            extensions=['fenced_code', 'attr_list']
+        )
+
+    def testFencedCodeBooleanAttrsXhtmlOutput(self):
+        # Explicit `xhtml` output: the same as the default.
+        self.assertMarkdownRenders(
+            '```{.py hidden=true linenums=true}\n# Some python code\n```',
+            '<pre><code class="language-py" hidden="true" linenums="linenums"># Some python code\n</code></pre>',
+            extensions=['fenced_code', 'attr_list'],
+            output_format='xhtml'
+        )
+
+    def testFencedCodeFalseBooleanAttrHtmlOutput(self):
+        self.assertMarkdownRenders(
+            '```{.py linenums=false}\n# Some python code\n```',
+            '<pre><code class="language-py"># Some python code\n</code></pre>',
+            extensions=['fenced_code', 'attr_list'],
+            output_format='html'
+        )
+
+    def testFencedCodeValuelessAttrHtmlOutput(self):
+        self.assertMarkdownRenders(
+            '```{.py data-foo}\n# Some python code\n```',
+            '<pre><code class="language-py" data-foo="data-foo"># Some python code\n</code></pre>',
+            extensions=['fenced_code', 'attr_list'],
+            output_format='html'
+        )
+
+    def testFencedCodeBooleanAndStringAttrsMixedHtmlOutput(self):
+        self.assertMarkdownRenders(
+            '```{.py linenums=true title="a & b" guess_lang=false}\n# Some python code\n```',
+            '<pre><code class="language-py" linenums="linenums" title="a &amp; b"># Some python code\n</code></pre>',
+            extensions=['fenced_code', 'attr_list'],
+            output_format='html'
+        )
+
     def testMultipleFencedBlocks(self):
         self.assertMarkdownRenders(
             self.dedent(
@@ -857,15 +984,41 @@ class TestFencedCodeWithCodehilite(TestCase):
             extensions=['codehilite', 'fenced_code']
         )
 
+    def testFencedClassesEscaped(self):
+        # Classes passed on to `codehilite` as `css_class` are escaped like the classes of a block
+        # rendered without it. With Pygments, the escaping is done by Pygments itself.
+        if has_pygments:
+            expected = (
+                '<div class="x&quot;&gt;&lt;i&gt;y&lt;/i&gt; codehilite"><pre><span></span>'
+                '<code><span class="c1"># Some python code</span>\n'
+                '</code></pre></div>'
+            )
+        else:
+            expected = (
+                '<pre class="x&quot;&gt;&lt;i&gt;y&lt;/i&gt; codehilite">'
+                '<code class="language-python"># Some python code\n'
+                '</code></pre>'
+            )
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ``` { .python .x"><i>y</i> }
+                # Some python code
+                ```
+                '''
+            ),
+            expected,
+            extensions=['codehilite', 'fenced_code']
+        )
+
     def testFencedLanguageAttrLinenums(self):
         if has_pygments:
             expected = (
-                '<table class="codehilitetable"><tr>'
-                '<td class="linenos"><div class="linenodiv"><pre>1</pre></div></td>'
-                '<td class="code"><div class="codehilite"><pre><span></span>'
+                '<div class="codehilite"><table class="codehilitetable"><tr>'
+                '<td class="linenos"><div class="linenodiv"><pre><span class="normal">1</span></pre></div></td>'
+                '<td class="code"><div><pre><span></span>'
                 '<code><span class="c1"># Some python code</span>\n'
-                '</code></pre></div>\n'
-                '</td></tr></table>'
+                '</code></pre></div></td></tr></table></div>'
             )
         else:
             expected = (
@@ -913,8 +1066,8 @@ class TestFencedCodeWithCodehilite(TestCase):
         if has_pygments:
             expected = (
                 '<div class="codehilite" style="background: #f8f8f8">'
-                '<pre style="line-height: 125%; margin: 0;"><span></span><code>'
-                '<span style="color: #408080; font-style: italic"># Some python code</span>\n'
+                '<pre style="line-height: 125%;"><span></span><code>'
+                '<span style="color: #3D7B7B; font-style: italic"># Some python code</span>\n'
                 '</code></pre></div>'
             )
         else:
@@ -938,12 +1091,12 @@ class TestFencedCodeWithCodehilite(TestCase):
         if has_pygments:
             # See also: https://github.com/Python-Markdown/markdown/issues/1240
             expected = (
-                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%; margin: 0;">'
-                '<span></span><code><span style="color: #999999; font-style: italic"># First Code Block</span>\n'
+                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%;">'
+                '<span></span><code><span style="color: #ABABAB; font-style: italic"># First Code Block</span>\n'
                 '</code></pre></div>\n\n'
                 '<p>Normal paragraph</p>\n'
-                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%; margin: 0;">'
-                '<span></span><code><span style="color: #999999; font-style: italic"># Second Code Block</span>\n'
+                '<div class="codehilite" style="background: #202020"><pre style="line-height: 125%;">'
+                '<span></span><code><span style="color: #ABABAB; font-style: italic"># Second Code Block</span>\n'
                 '</code></pre></div>'
             )
         else:
@@ -982,8 +1135,9 @@ class TestFencedCodeWithCodehilite(TestCase):
     def testCustomPygmentsFormatter(self):
         if has_pygments:
             class CustomFormatter(pygments.formatters.HtmlFormatter):
-                def wrap(self, source, outfile):
-                    return self._wrap_div(self._wrap_code(source))
+                def wrap(self, source):
+                    # `HtmlFormatter.format_unencoded` applies `_wrap_div` around `wrap`.
+                    return self._wrap_code(source)
 
                 def _wrap_code(self, source):
                     yield 0, '<code>'
