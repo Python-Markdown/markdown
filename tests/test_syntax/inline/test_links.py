@@ -175,6 +175,8 @@ class TestInlineLinks(TestCase):
         self.assertMarkdownRenders(
             '[a](' * 10000,
             '<p>' + '[a](' * 10000 + '</p>'
+        )
+
     def test_unclosed_square_brackets(self):
         self.assertMarkdownRenders(
             '[[[Text](http://link.com) [more [text',
