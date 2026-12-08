@@ -47,6 +47,8 @@ See the [Contributing Guide](contributing.md) for details.
   `codehilite` is not enabled. Pygments escapes `cssclass` itself as of version
   2.20.0, so users who rely on Pygments should update to at least that version
   to have class names properly escaped (#1732).
+* Replace call to `codecs.open` with call to `open` as `codecs.open` has been
+  deprecated in Python 3.14 (#1737).
 
 ## [3.11.4] - 2026-11-25
 

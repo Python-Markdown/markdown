@@ -464,7 +464,7 @@ class Markdown:
         if output:
             if isinstance(output, str):
                 output_file = open(
-                    output, 
+                    output,
                     mode="w",
                     encoding=encoding,
                     errors="xmlcharrefreplace"
