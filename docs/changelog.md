@@ -16,6 +16,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix quadratic rendering time for many unclosed parentheses in link and
+  image targets, where each unclosed `(` rescanned the rest of the text (#1680).
 * Fix code spans after a run of backticks with no closing run of the same length
   in `BacktickInlineProcessor`, and no longer rescan the text for each such run
   (#1686).
