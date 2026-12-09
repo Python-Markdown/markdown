@@ -122,7 +122,7 @@ class PyExecNamespace():
             tb = traceback.format_exception(exc, exc, exc.__traceback__.tb_next)
             return 'traceback', '\n'.join(tb)
 
-        # Retreive anything sent to stdout and restore system default
+        # Retrieve anything sent to stdout and restore system default
         out = sys.stdout.getvalue()
         sys.stdout.close()
         sys.stdout = save_stdout
@@ -153,7 +153,7 @@ def py_render(src="", language="", class_name=None, options=None, md="", **kwarg
         md.py_namespace = PyExecNamespace()
     target, result = md.py_namespace.exec(src)
 
-    # Retreive and remove output language from attrs
+    # Retrieve and remove output language from attrs
     output_lang = kwargs['attrs'].pop('output-lang', '')
 
     options = options or {}
