@@ -525,11 +525,11 @@ echo "Some **Markdown** text." | python -m markdown > output.html
 ///
 ////
 
-Note that a normal code block must be immediatley followed by a `<div
+Note that a normal code block must be immediately followed by a `<div
 class="result">` element which contains the result. The result block may
 contain anything, but is generally expected to contain another code block.
 The resulting code block may have a title assigned to it to clarify that it
-is the result of the preceeding code block (in this case, the name of the
+is the result of the preceding code block (in this case, the name of the
 output file).
 
 #### Changelog
