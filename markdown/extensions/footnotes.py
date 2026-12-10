@@ -136,6 +136,8 @@ class FootnoteExtension(Extension):
     def reset(self) -> None:
         """ Clear footnotes on reset, and prepare for distinct document. """
         self.footnote_order: list[str] = []
+        self.footnote_order_index: dict[str, int] = {}
+        self._definition_order_index: dict[str, int] | None = None
         self.footnotes: OrderedDict[str, str] = OrderedDict()
         self.unique_prefix += 1
         self.found_refs = {}
@@ -198,8 +200,22 @@ class FootnoteExtension(Extension):
 
     def addFootnoteRef(self, id: str) -> None:
         """ Store a footnote reference id in order of appearance. """
-        if id not in self.footnote_order:
+        if id not in self.footnote_order_index:
+            self.footnote_order_index[id] = len(self.footnote_order)
             self.footnote_order.append(id)
+
+    def get_definition_order_index(self) -> dict[str, int]:
+        """ Map each footnote id to its 1-based number in definition order.
+
+        Built once per document: rebuilding it for every reference is
+        quadratic in the number of distinct footnotes. Definitions are all
+        collected during block parsing, before any inline reference runs.
+        """
+        if self._definition_order_index is None:
+            self._definition_order_index = {
+                id: index for index, id in enumerate(self.footnotes.keys(), start=1)
+            }
+        return self._definition_order_index
 
     def get_separator(self) -> str:
         """ Get the footnote separator. """
@@ -408,10 +424,10 @@ class FootnoteInlineProcessor(InlineProcessor):
 
             if not self.footnotes.getConfig("USE_DEFINITION_ORDER"):
                 # Order by reference
-                footnote_num = self.footnotes.footnote_order.index(id) + 1
+                footnote_num = self.footnotes.footnote_order_index[id] + 1
             else:
                 # Order by definition
-                footnote_num = list(self.footnotes.footnotes.keys()).index(id) + 1
+                footnote_num = self.footnotes.get_definition_order_index()[id]
 
             sup = etree.Element("sup")
             a = etree.SubElement(sup, "a")
@@ -522,10 +538,8 @@ class FootnoteReorderingProcessor(Treeprocessor):
 
         def order_by_id(li) -> int:
             id = li.attrib.get('id', '').split(self.footnotes.get_separator(), 1)[-1]
-            return (
-                self.footnotes.footnote_order.index(id)
-                if id in self.footnotes.footnote_order
-                else len(self.footnotes.footnotes)
+            return self.footnotes.footnote_order_index.get(
+                id, len(self.footnotes.footnotes)
             )
 
         items = sorted(items, key=order_by_id)
