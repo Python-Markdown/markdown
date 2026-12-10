@@ -846,6 +846,25 @@ class TestFootnotes(TestCase):
             {'fnref:a'} | {'fnref{}:a'.format(i) for i in range(2, 2001)}
         )
 
+    def test_many_distinct_footnote_references(self):
+        """
+        Many distinct footnotes should each get their number in linear time.
+
+        Numbering used to scan a list per reference, which is quadratic in
+        the number of distinct footnotes.
+        """
+        count = 5000
+        ext = FootnoteExtension()
+        out = Markdown(extensions=[ext]).convert(
+            ''.join(f'[^{i}] ' for i in range(count))
+            + '\n\n'
+            + ''.join(f'[^{i}]: Footnote {i}\n' for i in range(count))
+        )
+        self.assertEqual(ext.footnote_order, [f'{i}' for i in range(count)])
+        self.assertEqual(out.count('class="footnote-ref"'), count)
+        self.assertIn('<a class="footnote-ref" href="#fn:0">1</a>', out)
+        self.assertIn(f'<a class="footnote-ref" href="#fn:{count - 1}">{count}</a>', out)
+
     def test_footnote_reference_without_definition(self):
         """Test footnote reference without corresponding definition."""
 
