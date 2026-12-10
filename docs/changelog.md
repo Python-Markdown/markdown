@@ -30,7 +30,7 @@ See the [Contributing Guide](contributing.md) for details.
   link (#1664).
 * The `footnotes` extension no longer takes quadratic time to number many
   distinct footnotes. Each reference used to scan a list for its number;
-  numbers are now looked up in a table built once per document.
+  numbers are now looked up in a table built once per document (#1740).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
