@@ -86,16 +86,26 @@ class BlockProcessor:
         """ Remove a tab from the front of each line of the given text. """
         if length is None:
             length = self.tab_length
+        pad = ' ' * length
         newtext = []
-        lines = text.split('\n')
-        for line in lines:
-            if line.startswith(' ' * length):
+        # Only the leading indented lines are inspected. Splitting the whole text
+        # and joining the rest back would copy every line still waiting behind the
+        # ones consumed here, which costs quadratic time when a block holds many
+        # of these (see `AdmonitionProcessor`, which detabs the remainder of a
+        # block once per admonition).
+        start = 0
+        end = len(text)
+        while start <= end:
+            newline = text.find('\n', start)
+            line = text[start:end if newline == -1 else newline]
+            if line.startswith(pad):
                 newtext.append(line[length:])
             elif not line.strip():
                 newtext.append('')
             else:
                 break
-        return '\n'.join(newtext), '\n'.join(lines[len(newtext):])
+            start = end + 1 if newline == -1 else newline + 1
+        return '\n'.join(newtext), text[start:] if start <= end else ''
 
     def looseDetab(self, text: str, level: int = 1) -> str:
         """ Remove a tab from front of lines but allowing dedented lines. """
