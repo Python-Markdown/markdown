@@ -264,6 +264,25 @@ class TestAdmonition(TestCase):
             extensions=['admonition']
         )
 
+    def test_many_admonitions_in_one_block(self):
+        """
+        Each admonition returns the rest of the block to be parsed again, so
+        removing the indentation from that rest should not copy the lines
+        waiting behind the admonition.
+        """
+        count = 3000
+        rendered = (
+            '<div class="admonition note">\n'
+            '<p class="admonition-title">Note</p>\n'
+            '<p>Body.</p>\n'
+            '</div>'
+        )
+        self.assertMarkdownRenders(
+            '!!! note\n    Body.\n' * count,
+            '\n'.join([rendered] * count),
+            extensions=['admonition']
+        )
+
     def test_many_lines_in_one_block(self):
         """
         Each header returns the rest of the block to be parsed again, so testing
