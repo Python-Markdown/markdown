@@ -28,6 +28,10 @@ See the [Contributing Guide](contributing.md) for details.
   regression in 3.11.4. The closing bracket for each index of the text is now
   found only when a link's bracket does not close, rather than once for every
   link (#1664).
+* The inline treeprocessor no longer takes quadratic time when it runs over
+  a paragraph which already has many inline elements, as with the `smarty`
+  extension. The tail of each element was placed by searching its parent for
+  the element (#1742).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
