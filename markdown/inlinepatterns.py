@@ -413,6 +413,11 @@ class BacktickInlineProcessor(InlineProcessor):
         self.ESCAPED_BSLASH = '{}{}{}'.format(util.STX, ord('\\'), util.ETX)
         self.tag = 'code'
         """ The tag of the rendered element. """
+        self.runs: dict[int, list[int]] = {}
+        """
+        The runs of backticks in the current text by length, last run first. Each is held as the distance from
+        its end to the end of the text, which does not change as earlier spans are replaced with placeholders.
+        """
 
     def find_code_spans(self, start: int, text: str) -> tuple[int, int | None]:
         """Find code spans."""
@@ -425,36 +430,17 @@ class BacktickInlineProcessor(InlineProcessor):
             max_ticks += 1
             start += 1
 
-        longest_span = 0
-        end = 0
-
-        # Find an ending span of backticks that matches our opening
-        i = start
-        while i < last:
-            span_length = 0
-            while i < last and text[i] == '`':
-                span_length += 1
-                i += 1
-            if not span_length:
-                i += 1
-                continue
-
-            # Did we find the end?
-            if max_ticks == span_length:
-                return start, i - span_length
-
-            # Track the longest span of backticks we find as a fallback.
-            if span_length > longest_span:
-                longest_span = span_length
-                end = i
-
-        # Since we didn't find an exact matching start and end,
-        # adjust start to match the largest end we could calculate.
-        if 0 < longest_span < max_ticks:
-            return start - (max_ticks - longest_span), end - longest_span
+        # Use as many of the starting ticks as a later run of the same length can close. A run
+        # behind this point can't close a later span either, so it is dropped once passed.
+        for ticks in range(max_ticks, 0, -1):
+            runs = self.runs.get(ticks, [])
+            while runs and runs[-1] >= last - start:
+                runs.pop()
+            if runs:
+                return start - (max_ticks - ticks), last - runs[-1] - ticks
 
         # We could not find a suitable pairing
-        return start + max_ticks, None
+        return start, None
 
     def handleMatch(self, m: re.Match[str], data: str) -> tuple[etree.Element | str | None, int | None, int | None]:
         """
@@ -465,6 +451,12 @@ class BacktickInlineProcessor(InlineProcessor):
         If the match contains `group(1)` then return the text of `group(1)` as backslash escaped.
 
         """
+        if not m.pos:
+            # The search of a new text always starts at the beginning. Find its runs once.
+            self.runs = {}
+            for run in reversed(list(re.finditer('`+', data))):
+                self.runs.setdefault(run.end() - run.start(), []).append(len(data) - run.end())
+
         if m.group(1):
             return m.group(1).replace('\\\\', self.ESCAPED_BSLASH), m.start(0), m.end(0)
 
@@ -1129,12 +1121,15 @@ class LinkInlineProcessor(InlineProcessor):
     """ Return a link element from the given match. """
     RE_LINK = re.compile(r'''\(\s*(?:(<[^<>]*>)\s*(?:('[^']*'|"[^"]*")\s*)?\))?''', re.DOTALL | re.UNICODE)
     RE_TITLE_CLEAN = re.compile(r'\s')
+    RE_BRACKETS = re.compile(r'[\[\]]')
 
     def __init__(self, pattern: str, md: Markdown | None = None):
         super().__init__(pattern, md)
-        # The text `getText` last saw and the closing bracket for each index of it.
+        # The text `getText` last scanned to the end of, the index it started from,
+        # and the closing bracket for each index of that text from there on.
         self._bracket_data: str | None = None
-        self._bracket_ends: list[int | None] = []
+        self._bracket_start: int = 0
+        self._bracket_ends: dict[int, int] = {}
 
     def handleMatch(self, m: re.Match[str], data: str) -> tuple[etree.Element | None, int | None, int | None]:
         """ Return an `a` [`Element`][xml.etree.ElementTree.Element] or `(None, None, None)`. """
@@ -1278,38 +1273,45 @@ class LinkInlineProcessor(InlineProcessor):
         resolving nested square brackets.
 
         """
-        # Scanning forward from every `[` is quadratic when the brackets do not
-        # close, so find the closing bracket for every index of `data` at once.
-        if self._bracket_data is not data:
+        # Scanning to the closing bracket costs no more than the length of the link
+        # text, so only index the brackets after `index` once a scan has run to the
+        # end of `data` without finding one. Scanning from every `[` is quadratic
+        # when the brackets do not close, while indexing every `data` is quadratic
+        # in the number of links, as `data` is rebuilt after each match.
+        if self._bracket_data is not data or index < self._bracket_start:
+            end, ends = self._findBracketEnds(data, index)
+            if ends is None:
+                return data[index:end - 1], end, True
             self._bracket_data = data
-            self._bracket_ends = self._findBracketEnds(data)
-        end = self._bracket_ends[index]
+            self._bracket_start = index
+            self._bracket_ends = ends
+        end = self._bracket_ends.get(index)
         if end is None:
             return data[index:], len(data), False
         return data[index:end - 1], end, True
 
-    @staticmethod
-    def _findBracketEnds(data: str) -> list[int | None]:
+    @classmethod
+    def _findBracketEnds(cls, data: str, index: int) -> tuple[int | None, dict[int, int] | None]:
         """
-        For each index of `data`, return the index just past the `]` which closes an
-        opening bracket before that index, or `None` if the bracket never closes.
+        Return the index just past the `]` which closes the bracket before `index`.
+
+        If that bracket never closes, `data` has been scanned to the end, so return
+        `None` for it together with a mapping from each later index whose bracket
+        does close to the index just past the `]` which closes it.
 
         """
-        ends: list[int | None] = [None] * (len(data) + 1)
-        depth = 0
-        # `stack` holds the indexes still waiting for a closing bracket. The bracket
-        # depth before each one is strictly increasing from bottom to top.
-        stack: list[tuple[int, int]] = []
-        for pos in range(len(data) + 1):
-            while stack and depth < stack[-1][1]:
-                ends[stack.pop()[0]] = pos
-            stack.append((pos, depth))
-            if pos < len(data):
-                if data[pos] == '[':
-                    depth += 1
-                elif data[pos] == ']':
-                    depth -= 1
-        return ends
+        ends: dict[int, int] = {}
+        # The indexes still waiting for a closing bracket, innermost last.
+        open_ends = [index]
+        for m in cls.RE_BRACKETS.finditer(data, index):
+            if m.group() == '[':
+                open_ends.append(m.end())
+            else:
+                start = open_ends.pop()
+                if start == index:
+                    return m.end(), None
+                ends[start] = m.end()
+        return None, ends
 
 
 class ImageInlineProcessor(LinkInlineProcessor):

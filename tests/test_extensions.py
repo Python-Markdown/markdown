@@ -140,6 +140,13 @@ The body. This is paragraph one.'''
         self.assertEqual(self.md.convert(text), '')
         self.assertEqual(self.md.Meta, {'title': ['No newline']})
 
+    def testManyMetaDataLines(self):
+        """ Test a header of many meta-data lines. """
+
+        count = 50000
+        self.assertEqual(self.md.convert('Key: value\n' * count), '')
+        self.assertEqual(self.md.Meta, {'key': ['value'] * count})
+
     def testMetaDataReset(self):
         """ Test that reset call remove Meta entirely """
 

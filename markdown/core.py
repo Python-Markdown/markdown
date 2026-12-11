@@ -463,9 +463,12 @@ class Markdown:
         # Write to file or stdout
         if output:
             if isinstance(output, str):
-                output_file = codecs.open(output, "w",
-                                          encoding=encoding,
-                                          errors="xmlcharrefreplace")
+                output_file = open(
+                    output,
+                    mode="w",
+                    encoding=encoding,
+                    errors="xmlcharrefreplace"
+                )
                 output_file.write(html)
                 output_file.close()
             else:

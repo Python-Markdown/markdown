@@ -307,3 +307,9 @@ class TestAttrListValuelessAttributes(TestCase):
             '# Heading {: }\n\n*text*{:}',
             '<h1>Heading {: }</h1>\n<p><em>text</em>{:}</p>'
         )
+
+    def test_colon_cannot_start_an_attribute_name(self):
+        self.assertMarkdownRenders(
+            '# Heading {: :}\n\n*text*{: : }\n\n*more*{::}',
+            '<h1>Heading {: :}</h1>\n<p><em>text</em>{: : }</p>\n<p><em>more</em>{::}</p>'
+        )
