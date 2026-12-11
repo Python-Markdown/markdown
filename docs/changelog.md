@@ -31,7 +31,7 @@ See the [Contributing Guide](contributing.md) for details.
 * The inline treeprocessor no longer takes quadratic time when it runs over
   a paragraph which already has many inline elements, as with the `smarty`
   extension. The tail of each element was placed by searching its parent for
-  the element (#XXXX).
+  the element (#1742).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
