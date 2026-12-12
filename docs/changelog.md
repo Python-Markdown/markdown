@@ -49,6 +49,8 @@ See the [Contributing Guide](contributing.md) for details.
   to have class names properly escaped (#1732).
 * Replace call to `codecs.open` with call to `open` as `codecs.open` has been
   deprecated in Python 3.14 (#1737).
+* Fix quadratic processing time for documents with many unclosed HTML start
+  tags, such as `a<b` with no `>` after it (#1707).
 
 ## [3.11.4] - 2026-11-25
 
