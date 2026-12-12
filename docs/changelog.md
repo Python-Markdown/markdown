@@ -57,6 +57,10 @@ See the [Contributing Guide](contributing.md) for details.
   deprecated in Python 3.14 (#1737).
 * Fix cubic time when a paragraph contains many HTML comments inside many
   unclosed raw inline tags (#1684).
+* Fix quadratic processing time in the `tables` extension for rows with many
+  runs of backticks. Each run searched the rest of the row again for the run
+  which closes it, and each pipe was compared to every code span region
+  before it (#1743).
 
 ## [3.11.4] - 2026-11-25
 
