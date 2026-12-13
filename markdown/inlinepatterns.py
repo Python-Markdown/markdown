@@ -42,7 +42,6 @@ from __future__ import annotations
 
 from . import util
 from typing import TYPE_CHECKING, Any, Collection, NamedTuple, cast
-from collections import deque
 import re
 import xml.etree.ElementTree as etree
 from html import entities
@@ -552,16 +551,6 @@ class HtmlInlineProcessor(InlineProcessor):
         return RE.sub(_unescape, text)
 
 
-class EvaluatedText(str):
-    """
-    Text that sits between delimiter regions that were parsed together.
-
-    Python Markdown processes the tail of an element we return starting with the same pattern that created it
-    and pass it back to us while we still have regions cached. All delimiters in it have already been evaluated,
-    so this represents text we can ignore.
-    """
-
-
 class Delimiter:
     """Delimiter."""
 
@@ -575,7 +564,11 @@ class Delimiter:
         # 2. Whether the run is ambiguous (could be a start or an end).
         # 3. Original length of the run.
         # 4. Current length of the run.
-        self.stack: deque[tuple[int, int, bool, int, int]] = deque()
+        self.stack: list[tuple[int, int, bool, int, int]] = []
+        # For each kind of closer (see `DelimiterProcessor.find_opener`), how many entries at the bottom of the stack
+        # are known not to pair with it. Entries are only ever appended or popped, so they stay that way as long as
+        # they are not popped, and `pop` keeps the counts no larger than the stack.
+        self.searched: dict[tuple[int, bool], int] = {}
         temp = tags.split(',')
         self.tag_count = len(temp)
         self.tags: tuple[str, str] = (temp[0], temp[1]) if self.tag_count == 2 else (temp[0], temp[0])
@@ -627,12 +620,47 @@ class Delimiter:
 
         # Cache info
         self.stack.clear()
+        self.searched.clear()
+
+    def pop(self) -> tuple[int, int, bool, int, int]:
+        """Pop the last entry of the stack."""
+
+        entry = self.stack.pop()
+        size = len(self.stack)
+        for key, depth in self.searched.items():
+            if depth > size:
+                self.searched[key] = size
+        return entry
+
+
+class ShiftedMatch:
+    """A match made in a copy of part of the text, with positions in the text itself."""
+
+    def __init__(self, m: re.Match[str], offset: int) -> None:
+        """Initialize."""
+
+        self.m = m
+        self.offset = offset
+        self.lastgroup = m.lastgroup
+
+    def start(self, group: int = 0) -> int:
+        """Start of the group in the text."""
+
+        return self.m.start(group) + self.offset
+
+    def end(self, group: int = 0) -> int:
+        """End of the group in the text."""
+
+        return self.m.end(group) + self.offset
+
+    def group(self, group: int = 0) -> str:
+        """Text of the group."""
+
+        return self.m.group(group)
 
 
 class DelimiterProcessor(InlineProcessor):
     """Processor for handling complex nested patterns such as strong and em matches."""
-
-    SPACE = re.compile(r'\s')
 
     def __init__(
         self,
@@ -646,22 +674,22 @@ class DelimiterProcessor(InlineProcessor):
 
         md.delimiters = self
         self.regions: list[tuple[int, int, int, int, tuple[str, str], int]] = []
-        # Unpaired delimiter. The entries are the same as `Delimiter.stack`.
         # HTML element cache of valid regions. Each entry holds the element, the location it replaces,
         # and the location of the token Python Markdown will call us for once the element has been replaced.
-        self.cache: list[tuple[etree.Element, int, int, int]] = []
-        # The entries are the same as `Delimiter.stack`.
-        self.stack: list[tuple[int, int, bool, int, int]] = []
+        # An entry without an element is a range of tokens that are known not to pair, to be skipped.
+        self.cache: list[tuple[etree.Element | None, int, int, int]] = []
         # Position of every delimiter token (valid or not) encountered while pairing, in ascending order.
         self.positions: list[int] = []
-        # For each token and run length, how deep the last failed rule of 3 search went and the entry at that depth.
-        self.searched: dict[tuple[str, int], tuple[int, tuple[int, int, bool, int, int]]] = {}
         self.tokens: list[str] = []
         self.delimiters: dict[str, Delimiter] = {}
         self.cache_index = 0
         self.cache_pos = 0
         # Info about the unused part of a closing delimiter run that directly follows the last returned element
         self.remainder: tuple[str, str] | None = None
+        # Line break placeholders, and the stash they were found in. See `find_breaks`.
+        self.breaks: set[str] = set()
+        self.breaks_nodes: dict[str, etree.Element | str] | None = None
+        self.breaks_seen = 0
         self.md = md
         # API for Markdown to pass `safe_mode` into instance
         self.safe_mode = False
@@ -702,12 +730,22 @@ class DelimiterProcessor(InlineProcessor):
             v.reset()
         self.regions.clear()
         self.cache.clear()
-        self.stack.clear()
         self.positions.clear()
-        self.searched.clear()
         self.cache_index = 0
         self.cache_pos = 0
         self.remainder = None
+
+    def literal(self, text: str) -> str:
+        """
+        Mark the delimiters in text that ended up inside an element as literal text.
+
+        Every delimiter inside an element was already evaluated, and anything left unpaired cannot pair with
+        anything outside the element, but Python Markdown will hand the element's text back to us to process
+        again. Escape them the same way Python Markdown escapes characters so they are not parsed again; they are
+        restored when escapes are restored.
+        """
+
+        return self.compiled_re.sub(lambda m: f'{util.STX}{ord(m.group(0))}{util.ETX}', text)
 
     def _build_element(
         self,
@@ -744,15 +782,19 @@ class DelimiterProcessor(InlineProcessor):
             if idx > 1:
                 if last.text is None:
                     if previous[2] < r[0]:
-                        last.text = data[previous[1]:previous[2]]
+                        last.text = self.literal(data[previous[1]:previous[2]])
                     else:
-                        last.text = data[previous[1]:r[0]]
-                if last is not outer[-1] and last.tail is None:
-                    if r[0] < outer_r[-1][3]:
-                        last.tail = EvaluatedText(data[previous[3]:r[0]])
-                    else:
-                        last.tail = EvaluatedText(data[previous[3]:outer_r[-1][2]])
-                        outer[-1].tail = EvaluatedText(data[outer_r[-1][3]:r[0]])
+                        last.text = self.literal(data[previous[1]:r[0]])
+                # Close the elements that end before this one starts. Each one's tail runs up to where the
+                # element containing it closes, and the last one's runs up to where this one starts.
+                node, pos = last, previous[3]
+                while len(outer_r) > 1 and r[0] >= outer_r[-1][3]:
+                    if node is not outer[-1] and node.tail is None:
+                        node.tail = self.literal(data[pos:outer_r[-1][2]])
+                    node = outer.pop()
+                    pos = outer_r.pop()[3]
+                if node is not outer[-1] and node.tail is None:
+                    node.tail = self.literal(data[pos:r[0]])
 
             # First element
             if el is None:
@@ -763,14 +805,7 @@ class DelimiterProcessor(InlineProcessor):
 
             # Subsequent elements
             else:
-                # Is the current outer element no longer wrapping this one?
-                while len(outer_r) > 1 and r[3] > outer_r[-1][3]:
-                    outer.pop()
-                    outer_r.pop()
-
-                # Non-nested
-                else:
-                    outer[-1].append(el1)
+                outer[-1].append(el1)
 
                 # Is this element wrapping the next?
                 if i + 1 < end:
@@ -787,15 +822,15 @@ class DelimiterProcessor(InlineProcessor):
         # Populate remaining elements with their text
         while outer:
             if last.text is None:
-                last.text = data[previous[1]:previous[2]]
+                last.text = self.literal(data[previous[1]:previous[2]])
             if last.tail is None and last is not outer[-1]:
-                last.tail = EvaluatedText(data[previous[3]:outer_r[-1][2]])
+                last.tail = self.literal(data[previous[3]:outer_r[-1][2]])
             last = outer.pop()
             previous = outer_r.pop()
 
         return cast('etree.Element', el), idx
 
-    def build_cache(self, data: str) -> None:
+    def build_cache(self, data: str, complete: bool = False) -> None:
         """
         Build the elements for all the regions we found.
 
@@ -822,11 +857,19 @@ class DelimiterProcessor(InlineProcessor):
             self.cache.append((el, start, end, anchor))
             index += count
 
+        # If all tokens to the end of the text were evaluated, those after the last element are known not to pair.
+        # Python Markdown will call us for the first of them, so skip them all. Evaluating them again on their own
+        # would lose what came before them.
+        if complete and self.cache:
+            anchor = self.cache[-1][3]
+            if anchor < len(data) and data[anchor] in self.delimiters:
+                self.cache.append((None, anchor, len(data), len(data)))
+
         regions.clear()
         self.positions.clear()
         self.cache_index = 0
 
-    def get_cached_result(self, pos: int | None = None) -> tuple[etree.Element, int, int]:
+    def get_cached_result(self, pos: int | None = None) -> tuple[etree.Element | None, int, int]:
         """Get the next element from the cache."""
 
         el, start, end, anchor = self.cache[self.cache_index]
@@ -851,23 +894,93 @@ class DelimiterProcessor(InlineProcessor):
 
         return (opener + closer) % 3 == 0 and (opener % 3 != 0 or closer % 3 != 0)
 
-    def get_match(self, data: str, start: int) -> re.Match[str] | None:
-        """Get match."""
+    def is_blocked(self, opener: tuple[int, int, bool, int, int], closer: int, ambiguous: bool) -> bool:
+        """
+        Check if the "rule of 3" prevents an opener from pairing with a closer.
 
-        for d in self.delimiters.values():
-            m = d.boundary.match(data, start)
-            if m is not None:
-                return m
-        return None
+        The rule applies if either the opener or the closer could both open and close.
+        `closer` is the original length of the closing run.
+        """
 
-    def search(self, data: str, start: int) -> re.Match[str] | None:
+        return (opener[2] or ambiguous) and self.rule_of_3(opener[3], closer)
+
+    def find_breaks(self) -> None:
+        """
+        Find the placeholders for line breaks, which count as white space next to a delimiter.
+
+        The stash only grows while a tree is processed, and a new one is used for each tree,
+        so only the entries added since the last time need to be looked at.
+        """
+
+        inline = self.md.treeprocessors['inline'] if 'inline' in self.md.treeprocessors else None
+        nodes: dict[str, etree.Element | str] = getattr(inline, 'stashed_nodes', {})
+        if nodes is not self.breaks_nodes:
+            self.breaks_nodes = nodes
+            self.breaks = set()
+            self.breaks_seen = 0
+
+        # Python Markdown numbers the entries in the order they are added.
+        for i in range(self.breaks_seen, len(nodes)):
+            key = '%04d' % i
+            node = nodes.get(key)
+            if isinstance(node, etree.Element) and node.tag == 'br':
+                self.breaks.add(key)
+        self.breaks_seen = len(nodes)
+
+    def is_break(self, data: str, start: int, end: int) -> bool:
+        """
+        Check if the placeholder `data[start:end]` is a line break.
+
+        `start` must be the position of `STX` and `end` the position after `ETX`.
+        """
+
+        return (
+            bool(self.breaks) and start >= 0 and data.startswith(util.INLINE_PLACEHOLDER_PREFIX, start) and
+            data[start + len(util.INLINE_PLACEHOLDER_PREFIX):end - 1] in self.breaks
+        )
+
+    def match_at(self, data: str, i: int, before: str | None = None) -> re.Match[str] | ShiftedMatch | None:
+        """
+        Match the delimiter run at `i`.
+
+        A line break is white space, but the patterns only see its placeholder. If a neighbor is a line break,
+        match a copy of just the run and its neighbors, with the line break replaced by a space. Only the
+        characters directly around the run decide how it is classified. `before` overrides the character before.
+        """
+
+        d = self.delimiters[data[i]]
+
+        # Matching may start inside a run, where the character before is part of the run.
+        if i and data[i - 1] == data[i]:
+            before = None
+        elif before is None and i and data[i - 1] == util.ETX:
+            if self.is_break(data, data.rfind(util.STX, 0, i - 1), i):
+                before = ' '
+
+        run = d.bad.match(data, i)
+        j = run.end(0) if run is not None else i + 1
+        after = None
+        if j < len(data) and data[j] == util.STX:
+            k = data.find(util.ETX, j)
+            if k != -1 and self.is_break(data, j, k + 1):
+                after = ' '
+        if before is None and after is None:
+            return d.boundary.match(data, i)
+
+        a = i - 1 if i else i
+        head = data[a:i] if before is None or not i else before
+        tail = data[j:j + 1] if after is None else after
+        m = d.boundary.match(head + data[i:j] + tail, i - a)
+        return None if m is None else ShiftedMatch(m, a)
+
+    def search(self, data: str, start: int) -> re.Match[str] | ShiftedMatch | None:
         """Search."""
 
         for i in range(start, len(data)):
             if data[i] in self.delimiters:
                 self.positions.append(i)
                 d = self.delimiters[data[i]]
-                m = d.boundary.match(data, i)
+                m = self.match_at(data, i)
                 if m is not None:
                     if not d.stack and m.lastgroup[0] == 'e':  # type: ignore[index]
                         continue
@@ -883,9 +996,37 @@ class DelimiterProcessor(InlineProcessor):
             while other.stack:
                 p = other.stack[-1][0]
                 if max(p, a) <= min(p, d - 1):
-                    other.stack.pop()
+                    other.pop()
                     continue
                 break
+
+    def find_opener(self, delim: Delimiter, current: int, original: int, ambiguous: bool) -> bool:
+        """
+        Make the nearest opener that can pair with the closer the last entry on the stack.
+
+        Openers in between are dropped, as a pair cannot contain unpaired delimiters.
+        If there is no such opener, the stack is left alone.
+
+        Returns whether an opener was found.
+        """
+
+        stack = delim.stack
+        if not stack or (delim.double and current < 2):
+            return False
+        if not self.is_blocked(stack[-1], original, ambiguous):
+            return True
+
+        # Skip the entries an earlier search for the same kind of closer already ruled out. Only the "rule of 3"
+        # rules out openers, which depends on nothing but the original lengths.
+        key = (original, ambiguous)
+        lowest = delim.searched.get(key, 0)
+        for i in range(len(stack) - 2, lowest - 1, -1):
+            if not self.is_blocked(stack[i], original, ambiguous):
+                while len(stack) > i + 1:
+                    delim.pop()
+                return True
+        delim.searched[key] = len(stack)
+        return False
 
     def handleMatch(  # type: ignore[override]
         self,
@@ -918,29 +1059,26 @@ class DelimiterProcessor(InlineProcessor):
     ) -> tuple[etree.Element | None, int | None, int | None]:
         """Parse delimiter pattern."""
 
-        # If the cache is not empty, it is possible to receive text that we already evaluated
-        # between found regions, ignore such text.
-        if self.cache and isinstance(data, EvaluatedText):
-            skip = self.delimiters[m.group(0)].bad.match(data, m.start(0))
-            return None, m.start(0), skip.end(0) if skip else m.end(0)
-
         # Do we have entries we haven't returned yet?
         if self.cache:
             return self.get_cached_result(m.start(0))
 
+        self.find_breaks()
+
         # If token is not an opening, quit
         # If this is the rest of a closing run that was partially consumed, the placeholder directly before it can
         # change how the run is classified, but the run should be classified by what actually preceded it.
-        text = data
         pos = m.start(0)
-        if remainder is not None and pos and data[pos - 1] == '\x03' and data[pos] == remainder[0]:
-            text = f'{data[:pos - 1]}{remainder[1]}{data[pos:]}'
+        before = None
+        if remainder is not None and pos and data[pos - 1] == util.ETX and data[pos] == remainder[0]:
+            before = remainder[1]
 
-        m2 = self.get_match(text, pos)
+        m2 = self.match_at(data, pos, before)
         if m2 is None or m2.lastgroup[0] == 'e':  # type: ignore[index]
             if m2 is None:
-                delim = self.delimiters[m.group(0)]
-                m2 = delim.bad.match(data, m.start(0))
+                # The pattern found a token here, so the run of it always matches.
+                m2 = self.delimiters[m.group(0)].bad.match(data, m.start(0))
+                assert m2 is not None
             # Advance past the full length of the delimiter found
             return None, m2.start(0), m2.end(0)
 
@@ -960,10 +1098,14 @@ class DelimiterProcessor(InlineProcessor):
         is_ambiguous = m2.lastgroup[0] != 's'  # type: ignore[index]
         stack.append((start, start + length, is_ambiguous, length, length))
 
+        # Whether every token to the end of the text has been evaluated.
+        complete = False
+
         # Pair tokens until the stack is empty or we can no longer find tokens.
         while any(d.stack for d in self.delimiters.values()):
             m2 = self.search(data, end)
             if m2 is None:
+                complete = True
                 break
 
             token = data[m2.start(0)]
@@ -981,138 +1123,51 @@ class DelimiterProcessor(InlineProcessor):
             is_end = not is_start or m2.lastgroup[0] != 's'  # type: ignore[index]
             is_ambiguous = is_start and is_end
 
-            last = stack[-1][-1] if stack else 0
-
-            # Rule of 3: an ambiguous delimiter cannot pair with an open delimiter if the sum of the
-            # original lengths is a multiple of 3 (unless both are multiples of 3).
-            if (
-                stack and is_ambiguous and current != last and
-                self.rule_of_3(stack[-1][3], current)
-            ):
-                # Skip the entries an earlier search for this length already ruled out. They are unchanged
-                # as long as the last of them is still in place, as entries are only ever appended or popped.
-                lowest = 0
-                key = (token, current)
-                if key in self.searched:
-                    depth, entry = self.searched[key]
-                    if depth < len(stack) and stack[depth - 1] is entry:
-                        lowest = depth
-                for i in range(len(stack) - 2, lowest - 1, -1):
-                    if stack[i][-1] == current and not self.rule_of_3(stack[i][3], current):
-                        while len(stack) > i + 1:
-                            stack.pop()
-                        last = current
-                        break
-                else:
-                    if len(stack) > 1:
-                        self.searched[key] = (len(stack) - 1, stack[-2])
-
-            # Find closing tokens
-            # Looking for:
+            # Pair the closer with openers, in the same order as CommonMark: the nearest opener that can pair
+            # with it is used, and the innermost span is created first. If the closer is not used up, the
+            # next opener that can pair with what is left is used.
             # - `*em*`
             # - `**strong**`
             # - `***strong,em***`
             # - `*em**`
-            # - `*em***`
-            # - `**strong***`
+            # - `**strong*`
             #
-            # Avoid ambiguous tokens that could be a start or an end.
-            # Consume starts until the end token is fully consumed.
-            # If we don't consume the entire end, see if next rule consumes it.
-            if stack and is_end and (
-                (current > last and (not is_ambiguous or not self.rule_of_3(stack[-1][3], current))) or
-                current == last or current >= 3
-            ):
-                is_start = False
-
-                # Consume previous points until the delimiter is consumed
-                original = current
-                while stack and current and last <= current:
-                    delimiter = stack.pop()
-
-                    # Build up region for pair and adjust accounting.
-                    size = min(delimiter[-1], 1 if delim.tag_count == 2 and delimiter[-1] == 3 else delim.max_size)
-                    self.add_region(delim, delimiter[1] - size, delimiter[1], start, start + size, size)
+            # Unlike CommonMark, when three of both are left, `em` is created first, so `***text***` becomes
+            # `<strong><em>text</em></strong>`.
+            original = current
+            if is_end:
+                while current and self.find_opener(delim, current, original, is_ambiguous):
+                    is_start = False
+                    opener = delim.pop()
+                    size = min(opener[-1], current, delim.max_size)
+                    if delim.tag_count == 2 and min(opener[-1], current) == 3:
+                        size = 1
+                    self.add_region(delim, opener[1] - size, opener[1], start, start + size, size)
                     start += size
                     current -= size
-                    new = 0
-                    if size < delimiter[-1] and (not delim.double or (delimiter[-1] - size) != 1):
-                        new = delimiter[-1] - size
-                        stack.append((delimiter[0], delimiter[1] - size, delimiter[2], delimiter[3], new))
+                    left = opener[-1] - size
+                    if left and (not delim.double or left != 1):
+                        stack.append((opener[0], opener[1] - size, opener[2], opener[3], left))
 
-                    if not stack:
-                        if any(d.stack for d in self.delimiters.values() if d is not delim):
-                            delim.reset()
-                            continue
-                        is_end = False
-                        break
+                # What is left of a closer that was partially used becomes an opener if it can be one.
+                if not is_start and current and is_ambiguous:
+                    is_start = True
 
-                    last = stack[-1][-1]
-
-                # Should remainder be treated as a new start?
-                if original >= 3 and current and is_ambiguous:
-                    delim.stack.append((m2.start(0) + (original - current), end, False, original, current))
-                    is_end = False
-
-                # Do we still have more to consume?
-                else:
-                    is_end = current and stack and last > current
-
-            # Looking for:
-            # - `***em*`
-            # - `***strong**`
-            # - `**em*`
-            if stack and is_end and (last >= 3 or not is_ambiguous) and last > current:
-                delimiter = stack.pop()
-
-                # Don't pair with an ambiguous opening
-                while stack and delimiter[-1] != 3 and delimiter[2]:
-                    delimiter = stack.pop()
-                    last = delimiter[-1]
-
-                if delimiter[2] and delimiter[-1] != 3:
-                    if any(d.stack for d in self.delimiters.values() if d is not delim):
-                        delim.reset()
-                        continue
-                    break
-
-                # Create new regions
-                is_start = False
-                ds, de = delimiter[:2]
-                while current and (not delim.double or current != 1):
-                    size = min(current, 1 if delim.tag_count == 2 and current == 3 else delim.max_size)
-                    new = last - size
-                    self.add_region(delim, ds + new, de, start, start + size, size)
-                    start += size
-                    current -= size
-                    last -= size
-                    de -= size
-                if last and (not delim.double or last > 1):
-                    stack.append((ds, de, False,  delimiter[3], last))
-
-            # Find opening tokens
-            # Looking for:
-            # - `*em ...*`
-            # - `**strong ...*`
-            # - `***em ...*`
-            if is_start and (not delim.double or current != 1):
-                stack.append((start, end, is_ambiguous, current, current))
-
-        # Combine the stacks and order them
-        for delim in self.delimiters.values():
-            self.stack.extend(delim.stack)
-        self.stack.sort(key=lambda x: x[0])
+            # Add opener
+            if is_start and current and (not delim.double or current != 1):
+                stack.append((start, end, is_ambiguous, original, current))
 
         # Build the HTML elements
         if self.regions:
             # Regions may be out of order.
             self.regions.sort(key=lambda x: x[0])
-            self.build_cache(data)
+            self.build_cache(data, complete)
             return self.get_cached_result()
 
-        # We failed to pair any valid start/end delimiters, avoid the parsed range next pass.
+        # We failed to pair any valid start/end delimiters. The opener we started with is never dropped unless
+        # something pairs, so everything to the end was evaluated and none of it can pair. Skip it all.
         start = m.start(0)
-        end = self.stack[-1][1] if self.stack else m.end(0)
+        end = len(data)
         self.reset()
         return None, start, end
 

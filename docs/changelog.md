@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Apply the rule of 3 consistently: when the opener can both open and close
+  (`a**a*`), text after several spans that close together ends up in the right
+  span, and a hard line break next to a delimiter counts as white space (#1743).
 * An attribute list that holds only a colon, such as `{: }`, `{:}` or `{: :}`, is
   left as text like `{ }`, instead of adding an attribute named `:`. The name of
   an attribute cannot start with a colon (#1734).
