@@ -301,3 +301,15 @@ class TestAttrListValuelessAttributes(TestCase):
             'Key without *value*{ foo= }',
             '<p>Key without <em foo>value</em></p>'
         )
+
+    def test_empty_list_with_colon(self):
+        self.assertMarkdownRenders(
+            '# Heading {: }\n\n*text*{:}',
+            '<h1>Heading {: }</h1>\n<p><em>text</em>{:}</p>'
+        )
+
+    def test_colon_cannot_start_an_attribute_name(self):
+        self.assertMarkdownRenders(
+            '# Heading {: :}\n\n*text*{: : }\n\n*more*{::}',
+            '<h1>Heading {: :}</h1>\n<p><em>text</em>{: : }</p>\n<p><em>more</em>{::}</p>'
+        )
