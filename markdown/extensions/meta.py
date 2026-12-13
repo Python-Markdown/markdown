@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from . import Extension
 from ..preprocessors import Preprocessor
+from collections import deque
 import re
 import logging
 from typing import Any
@@ -63,10 +64,11 @@ class MetaPreprocessor(Preprocessor):
         """ Parse Meta-Data and store in Markdown.Meta. """
         meta: dict[str, Any] = {}
         key = None
+        lines = deque(lines)
         if lines and BEGIN_RE.match(lines[0]):
-            lines.pop(0)
+            lines.popleft()
         while lines:
-            line = lines.pop(0)
+            line = lines.popleft()
             m1 = META_RE.match(line)
             if line.strip() == '' or END_RE.match(line):
                 break  # blank line or end of YAML header - done
@@ -83,10 +85,10 @@ class MetaPreprocessor(Preprocessor):
                     # Add another line to existing key
                     meta[key].append(m2.group('value').strip())
                 else:
-                    lines.insert(0, line)
+                    lines.appendleft(line)
                     break  # no meta data - done
         self.md.Meta = meta
-        return lines
+        return list(lines)
 
 
 def makeExtension(**kwargs):  # pragma: no cover

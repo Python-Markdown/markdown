@@ -28,6 +28,7 @@ from ..inlinepatterns import HTML_RE
 import re
 import html
 import unicodedata
+from collections import deque
 from copy import deepcopy
 import xml.etree.ElementTree as etree
 from typing import TYPE_CHECKING, Any, Iterator, MutableSet
@@ -208,9 +209,10 @@ def nest_toc_tokens(toc_list):
     """
 
     ordered_list = []
+    toc_list = deque(toc_list)
     if len(toc_list):
         # Initialize everything by processing the first entry
-        last = toc_list.pop(0)
+        last = toc_list.popleft()
         last['children'] = []
         levels = [last['level']]
         ordered_list.append(last)
@@ -218,7 +220,7 @@ def nest_toc_tokens(toc_list):
 
         # Walk the rest nesting the entries properly
         while toc_list:
-            t = toc_list.pop(0)
+            t = toc_list.popleft()
             current_level = t['level']
             t['children'] = []
 
