@@ -653,6 +653,71 @@ class TestFencedCode(TestCase):
             extensions=['fenced_code']
         )
 
+    def testUnclosedFencesLinearTime(self):
+        # Unclosed fences, spaces on invalid fence lines, unclosed `hl_lines` quotes,
+        # and invalid `{attrs}` lines before a closing fence should not cause quadratic scanning.
+        self.assertMarkdownRenders(
+            '~~~a\n' * 5000,
+            '<p>' + ('~~~a\n' * 5000).rstrip('\n') + '</p>',
+            extensions=['fenced_code']
+        )
+        line = '~~~' + ' ' * 20000 + '!'
+        self.assertMarkdownRenders(
+            line + '\n~~~\n',
+            f'<p>{line}\n~~~</p>',
+            extensions=['fenced_code']
+        )
+        hl_lines_input = '~~~hl_lines="1\n' * 2000 + '~~~\n'
+        self.assertMarkdownRenders(
+            hl_lines_input,
+            '<p>' + hl_lines_input.rstrip('\n') + '</p>',
+            extensions=['fenced_code']
+        )
+        invalid_attrs_input = '~~~{a} }\n' * 2000 + '~~~\n'
+        self.assertMarkdownRenders(
+            invalid_attrs_input,
+            '<p>' + invalid_attrs_input.rstrip('\n') + '</p>',
+            extensions=['fenced_code']
+        )
+
+    def testCustomFencedBlockReFallback(self):
+        import re
+        from markdown.extensions.fenced_code import FencedBlockPreprocessor, FencedCodeExtension
+
+        class CustomPreprocessor(FencedBlockPreprocessor):
+            FENCED_BLOCK_RE = re.compile(
+                FencedBlockPreprocessor.FENCED_BLOCK_RE.pattern + '\n', re.M | re.S | re.X
+            )
+
+        class CustomExtension(FencedCodeExtension):
+            def extendMarkdown(self, md):
+                md.registerExtension(self)
+                md.preprocessors.register(CustomPreprocessor(md, self.getConfigs()), 'fenced_code_block', 25)
+
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                ~~~ {.python} }
+                bad
+                ~~~
+
+                ``` python
+                ok
+                ```
+                '''
+            ),
+            self.dedent(
+                '''
+                <p>~~~ {.python} }
+                bad
+                ~~~</p>
+                <pre><code class="language-python">ok
+                </code></pre>
+                '''
+            ),
+            extensions=[CustomExtension()]
+        )
+
 
 class TestFencedCodeWithCodehilite(TestCase):
 

@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix quadratic processing time in the `fenced_code` extension for unclosed
+  fences, invalid opening fence lines with many spaces, and unclosed `hl_lines`
+  quotes (#1731).
 * Fix code spans after a run of backticks with no closing run of the same length
   in `BacktickInlineProcessor`, and no longer rescan the text for each such run
   (#1686).
