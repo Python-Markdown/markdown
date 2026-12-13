@@ -383,14 +383,14 @@ class TestEmphasis(TestCase):
             ),
             self.dedent(
                 """
-                <p>*<em>a<em>bc</em></em></p>
+                <p><strong>a*bc</strong></p>
                 <p><em>a<strong>b</strong>c<strong>d</strong>e**f</em></p>
                 <p><em><strong>a</strong>b</em>cd<strong>e<em>f</em></strong></p>
                 <p><em><strong>a</strong>b</em>cd<em>e<strong>f</strong></em></p>
                 <p><em><strong>a</strong>b</em>cd<em>e**f</em>g<em>h</em>**</p>
                 <p><strong><em>a</em></strong>bc<strong>d<em>e</em></strong></p>
                 <p><em>a<strong>b</strong>c<strong>d</strong>e**f</em></p>
-                <p><em>a<strong>b</strong></em>c<strong>d</strong><em>e</em><em>f</em></p>
+                <p><em>a<strong>b</strong></em>c<strong>d</strong><em>e</em>*f*</p>
                 <p><em>a<strong>b</strong></em>c<strong>d</strong><em>e</em><em>f</em>*</p>
                 <p>_<em>a <em>b c</em></em></p>
                 <p>_a __b __c __d __e _<em>f</em></p>
@@ -951,6 +951,41 @@ class TestEmphasisRuleOfThree(TestCase):
         self.assertMarkdownRenders(
             '*a **b*a **b' * count,
             '<p>' + '<em>a **b</em>a **b' * count + '</p>'
+        )
+
+    def test_rule_of_3_ambiguous_opener(self):
+        """Test that the rule of 3 applies when the opener can both open and close."""
+
+        self.assertMarkdownRenders('a**a*', '<p>a**a*</p>')
+        self.assertMarkdownRenders('a*a**', '<p>a*a**</p>')
+        self.assertMarkdownRenders('a*****a*', '<p>a*****a*</p>')
+
+    def test_nested_tails(self):
+        """Test text after several spans that close together ends up in the right span."""
+
+        self.assertMarkdownRenders(
+            '__x **a *b _c_*** y *z* w__',
+            '<p><strong>x <strong>a <em>b <em>c</em></em></strong> y <em>z</em> w</strong></p>'
+        )
+        self.assertMarkdownRenders(
+            '_***a*b*c*_d__',
+            '<p><em><em><em><em>a</em>b</em>c</em><em>d</em></em></p>'
+        )
+
+    def test_line_break_is_white_space(self):
+        """Test that a hard line break next to a delimiter counts as white space."""
+
+        self.assertMarkdownRenders(
+            'a**  \nb**',
+            '<p>a**<br />\nb**</p>'
+        )
+        self.assertMarkdownRenders(
+            '*a ***  \nb**',
+            '<p><em>a ***<br />\nb</em>*</p>'
+        )
+        self.assertMarkdownRenders(
+            '*a*  \n*b*',
+            '<p><em>a</em><br />\n<em>b</em></p>'
         )
 
 
