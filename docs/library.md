@@ -190,7 +190,7 @@ specifying configuration settings for that extension.
 
 ### Output Format {: #output_format }
 
-The `output_format` keyword accepts a string which specfies the format of the
+The `output_format` keyword accepts a string which specifies the format of the
 output.
 
 ``` python
