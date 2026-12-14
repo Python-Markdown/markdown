@@ -60,6 +60,8 @@ See the [Contributing Guide](contributing.md) for details.
   deprecated in Python 3.14 (#1737).
 * Fix cubic time when a paragraph contains many HTML comments inside many
   unclosed raw inline tags (#1684).
+* Fix quadratic processing time for documents with many unclosed HTML start
+  tags, such as `a<b` with no `>` after it (#1707).
 
 ## [3.11.4] - 2026-11-25
 
