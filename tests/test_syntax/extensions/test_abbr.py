@@ -629,3 +629,22 @@ class TestAbbr(TestCase):
         self.assertEqual(ext.abbrs, {})
         md.convert('*[foo]: Foo Definition')
         self.assertEqual(ext.abbrs, {'foo': 'Foo Definition'})
+
+    def test_abbr_that_begins_or_ends_with_a_symbol(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                C++, C# and .NET but not C++x or ASP.NET
+
+                *[C++]: A
+                *[C#]: B
+                *[.NET]: C
+                '''
+            ),
+            self.dedent(
+                '''
+                <p><abbr title="A">C++</abbr>, <abbr title="B">C#</abbr> and <abbr title="C">.NET</abbr> '''
+                '''but not C++x or ASP.NET</p>
+                '''
+            )
+        )
