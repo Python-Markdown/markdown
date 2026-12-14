@@ -184,39 +184,44 @@ class TableProcessor(BlockProcessor):
             elif m.group(5):
                 pipes.append(m.start(5))
 
+        # Find the close of each tic: the next tic of the size it opens.
+        # Subtract the escape length *only* from the opening. One walk back
+        # through the tic list finds them all, so the pairing below does not
+        # copy and search the rest of the list for every tic in the row.
+        tic_len = len(tics)
+        closes: list[int | None] = [None] * tic_len
+        next_of_size: dict[int, int] = {}
+        for index in reversed(range(tic_len)):
+            tic_size = tics[index] - tic_points[index][2]
+            if tic_size:
+                closes[index] = next_of_size.get(tic_size)
+            next_of_size[tics[index]] = index
+
         # Pair up tics according to size if possible
-        # Subtract the escape length *only* from the opening.
         # Walk through tic list and see if tic has a close.
         # Store the tic region (start of region, end of region).
         pos = 0
-        tic_len = len(tics)
         while pos < tic_len:
-            try:
-                tic_size = tics[pos] - tic_points[pos][2]
-                if tic_size == 0:
-                    raise ValueError
-                index = tics[pos + 1:].index(tic_size) + 1
-                tic_region.append((tic_points[pos][0], tic_points[pos + index][1]))
-                pos += index + 1
-            except ValueError:
+            close = closes[pos]
+            if close is None:
                 pos += 1
+            else:
+                tic_region.append((tic_points[pos][0], tic_points[close][1]))
+                pos = close + 1
 
         # Resolve pipes.  Check if they are within a tic pair region.
-        # Walk through pipes comparing them to each region.
+        # Walk through pipes and regions together. Both are in ascending order
+        # and the regions do not overlap, so a region which a pipe has passed
+        # is behind the pipes after it as well.
         #     - If pipe position is less that a region, it isn't in a region
         #     - If it is within a region, we don't want it, so throw it out
         #     - If we didn't throw it out, it must be a table pipe
+        region_index = 0
+        region_len = len(tic_region)
         for pipe in pipes:
-            throw_out = False
-            for region in tic_region:
-                if pipe < region[0]:
-                    # Pipe is not in a region
-                    break
-                elif region[0] <= pipe <= region[1]:
-                    # Pipe is within a code region.  Throw it out.
-                    throw_out = True
-                    break
-            if not throw_out:
+            while region_index < region_len and pipe > tic_region[region_index][1]:
+                region_index += 1
+            if region_index == region_len or pipe < tic_region[region_index][0]:
                 good_pipes.append(pipe)
 
         # Split row according to table delimiters.

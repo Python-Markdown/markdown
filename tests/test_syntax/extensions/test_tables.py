@@ -855,6 +855,36 @@ Content Cell  |  
             extensions=['tables']
         )
 
+    def test_many_backticks_and_pipes_in_a_row(self):
+        """
+        Each run of backticks in a row should find its close without searching
+        the runs after it again, and each pipe should only be compared to the
+        code regions it has not already passed.
+        """
+        count = 16000
+        self.assertMarkdownRenders(
+            'a|b\n-|-\n' + '`a' * count + '|y' * count,
+            self.dedent(
+                """
+                <table>
+                <thead>
+                <tr>
+                <th>a</th>
+                <th>b</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                <td>{}</td>
+                <td>y</td>
+                </tr>
+                </tbody>
+                </table>
+                """
+            ).format('<code>a</code>a' * (count // 2)),
+            extensions=['tables']
+        )
+
     def test_table_after_header_in_same_block(self):
         self.assertMarkdownRenders(
             self.dedent(
