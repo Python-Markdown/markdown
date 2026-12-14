@@ -16,6 +16,12 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Escape the `name` of each heading in the `toc` extension's `toc_tokens`, as the
+  value of `data-toc-label` already was. Stripping the tags of a rendered heading
+  leaves raw HTML which was never a complete tag as it was written, and removing
+  the tags around it can leave a complete tag behind, so a heading could put an
+  element into the `name` which the documentation describes as sanitized. The
+  rendered table of contents and the heading ids are unchanged.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).
