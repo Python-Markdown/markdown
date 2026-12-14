@@ -44,7 +44,7 @@ def slugify(value: str, separator: str, unicode: bool = False) -> str:
         value = unicodedata.normalize('NFKD', value)
         value = value.encode('ascii', 'ignore').decode('ascii')
     value = re.sub(r'[^\w\s-]', '', value).strip().lower()
-    return re.sub(r'[{}\s]+'.format(separator), separator, value)
+    return re.sub(r'[{}\s]+'.format(re.escape(separator)), lambda m: separator, value)
 
 
 def slugify_unicode(value: str, separator: str) -> str:
