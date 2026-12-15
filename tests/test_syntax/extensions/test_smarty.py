@@ -153,6 +153,14 @@ class TestSmarty(TestCase):
     def test_horizontal_rule(self):
         self.assertMarkdownRenders('--- -- ---', '<hr />')
 
+    def test_many_code_spans(self):
+        """ The tail of each child is placed without searching its parent. """
+        count = 20000
+        self.assertMarkdownRenders(
+            '`a` "b" ' * count,
+            '<p>' + '<code>a</code> &ldquo;b&rdquo; ' * count + '</p>'
+        )
+
 
 class TestSmartyAngledQuotes(TestCase):
 
