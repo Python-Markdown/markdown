@@ -19,6 +19,10 @@ See the [Contributing Guide](contributing.md) for details.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).
+* The `separator` of the `toc` extension is escaped before it is used in a
+  regular expression in `slugify`. A separator such as `^` no longer turns
+  the words of the id into separators, and a separator of `\` no longer
+  raises an error.
 * Apply the rule of 3 consistently: when the opener can both open and close
   (`a**a*`), text after several spans that close together ends up in the right
   span, and a hard line break next to a delimiter counts as white space (#1743).
