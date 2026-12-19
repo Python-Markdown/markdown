@@ -199,6 +199,81 @@ class TestReferenceLinks(TestCase):
             """<p><a href="http://example.com">Text</a></p>"""
         )
 
+    def test_ref_link_with_code(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                If that [formatting contains `code` backticks][] it works.
+
+                [formatting contains `code` backticks]: /example
+                """
+            ),
+            '<p>If that <a href="/example">formatting contains <code>code</code> backticks</a> it works.</p>'
+        )
+
+    def test_short_ref_link_with_multiple_code_spans(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                Start [`Text` and `Test`] End
+
+                [`text` and `test`]: /example
+                """
+            ),
+            '<p>Start <a href="/example"><code>Text</code> and <code>Test</code></a> End</p>'
+        )
+
+    def test_code_and_plain_ref_links_are_distinct(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                [link with `code`] and [link with code]
+
+                [link with `code`]: /code
+                [link with code]: /plain
+                """
+            ),
+            '<p><a href="/code">link with <code>code</code></a> and <a href="/plain">link with code</a></p>'
+        )
+
+    def test_ref_link_uses_source_of_code_span(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                [see][`` a  b`<&> ``] and [`` a  b`<&> ``][]
+
+                [`` a  b`<&> ``]: /example
+                """
+            ),
+            '<p><a href="/example">see</a> and <a href="/example"><code>a  b`&lt;&amp;&gt;</code></a></p>'
+        )
+
+    def test_ref_link_lowercases_the_complete_label(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                [ΟΣ`a` and
+                `bΣ`c][]
+
+                [οσ`a` and `bσ`c]: /example
+                """
+            ),
+            '<p><a href="/example">ΟΣ<code>a</code> and\n<code>bΣ</code>c</a></p>'
+        )
+
+    def test_undefined_ref_link_with_code(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                [`code`] and [`code` \\*]
+
+                [code]: /plain
+                [``code``]: /other
+                """
+            ),
+            '<p>[<code>code</code>] and [<code>code</code> *]</p>'
+        )
+
     def test_ref_link_angle_brackets(self):
         self.assertMarkdownRenders(
             self.dedent(

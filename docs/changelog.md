@@ -19,6 +19,8 @@ See the [Contributing Guide](contributing.md) for details.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).
+* Match code spans in link and image reference labels using their original
+  text and backticks (#495).
 * Apply the rule of 3 consistently: when the opener can both open and close
   (`a**a*`), text after several spans that close together ends up in the right
   span, and a hard line break next to a delimiter counts as white space (#1743).
