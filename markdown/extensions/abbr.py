@@ -133,7 +133,8 @@ class AbbrTreeprocessor(Treeprocessor):
         # Build and compile regex
         abbr_list = list(self.abbrs.keys())
         abbr_list.sort(key=len, reverse=True)
-        self.RE = re.compile(f"\\b(?:{ '|'.join(re.escape(key) for key in abbr_list) })\\b")
+        # `\b` would not do: beside an abbreviation such as `C++` it asks for a word character.
+        self.RE = re.compile(f"(?<!\\w)(?:{ '|'.join(re.escape(key) for key in abbr_list) })(?!\\w)")
         # Step through tree and modify on matches
         self.iter_element(root)
 

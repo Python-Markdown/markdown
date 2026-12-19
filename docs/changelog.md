@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
+  `.NET`, is now found when it stands on its own. It was only matched when a
+  letter or digit touched the symbol, as in `C++x` (#1744).
 * Match code spans in link and image reference labels using their original
   text and backticks (#495).
 * Apply the rule of 3 consistently: when the opener can both open and close
@@ -59,6 +62,8 @@ See the [Contributing Guide](contributing.md) for details.
   deprecated in Python 3.14 (#1737).
 * Fix cubic time when a paragraph contains many HTML comments inside many
   unclosed raw inline tags (#1684).
+* Fix quadratic processing time for documents with many unclosed HTML start
+  tags, such as `a<b` with no `>` after it (#1707).
 
 ## [3.11.4] - 2026-11-25
 
