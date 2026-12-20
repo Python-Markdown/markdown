@@ -427,18 +427,21 @@ class PrettifyTreeprocessor(Treeprocessor):
     """ Add line breaks to the html document. """
 
     def _prettifyETree(self, elem: etree.Element) -> None:
-        """ Recursively add line breaks to `ElementTree` children. """
+        """ Add line breaks to `ElementTree` children. """
 
         i = "\n"
-        if self.md.is_block_level(elem.tag) and elem.tag not in ['code', 'pre']:
-            if (not elem.text or not elem.text.strip()) \
-                    and len(elem) and self.md.is_block_level(elem[0].tag):
-                elem.text = i
-            for e in elem:
-                if self.md.is_block_level(e.tag):
-                    self._prettifyETree(e)
-        if not elem.tail or not elem.tail.strip():
-            elem.tail = i
+        stack = [elem]
+        while stack:
+            el = stack.pop()
+            if self.md.is_block_level(el.tag) and el.tag not in ['code', 'pre']:
+                if (not el.text or not el.text.strip()) \
+                        and len(el) and self.md.is_block_level(el[0].tag):
+                    el.text = i
+                stack.extend(
+                    e for e in reversed(el) if self.md.is_block_level(e.tag)
+                )
+            if not el.tail or not el.tail.strip():
+                el.tail = i
 
     def run(self, root: etree.Element) -> None:
         """ Add line breaks to `Element` object and its children. """

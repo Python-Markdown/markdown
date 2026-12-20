@@ -28,10 +28,11 @@ from ..postprocessors import RawHtmlPostprocessor
 from .. import util
 from ..htmlparser import HTMLExtractor, blank_line_re
 import xml.etree.ElementTree as etree
-from typing import TYPE_CHECKING, Literal, Mapping
+from typing import TYPE_CHECKING, Any, Literal, Mapping
 
 if TYPE_CHECKING:  # pragma: no cover
     from markdown import Markdown
+    from ..blockparser import BlockParser
 
 
 class HTMLExtractorExtra(HTMLExtractor):
@@ -321,6 +322,11 @@ class HtmlBlockPreprocessor(Preprocessor):
 class MarkdownInHtmlProcessor(BlockProcessor):
     """Process Markdown Inside HTML Blocks which have been stored in the `HtmlStash`."""
 
+    def __init__(self, parser: BlockParser):
+        super().__init__(parser)
+        self._stack: list[tuple[str, etree.Element, list[str] | None, list[Any] | None]] | None = None
+        self._current_parent: etree.Element | None = None
+
     def test(self, parent: etree.Element, block: str) -> bool:
         # Always return True. `run` will return `False` it not a valid match.
         return True
@@ -334,69 +340,110 @@ class MarkdownInHtmlProcessor(BlockProcessor):
         been disabled, the text content of it and its children are wrapped in an `AtomicString`.
         """
 
-        md_attr = element.attrib.pop('markdown', 'off')
+        if self._stack is not None:
+            self._stack.append(('element', element, None, None))
+            return
 
-        if md_attr == 'block':
-            # Parse the block elements content as Markdown
-            if element.text:
-                block = element.text.rstrip('\n')
-                element.text = ''
-                self.parser.parseBlocks(element, block.split('\n\n'))
+        stack: list[tuple[str, etree.Element, list[str] | None, list[Any] | None]] = [
+            ('element', element, None, None)
+        ]
+        self._stack = stack
+        try:
+            while stack:
+                kind, cur, blocks_or_none, saved_state = stack.pop()
+                if kind == 'blocks':
+                    prev_parent = self._current_parent
+                    self._current_parent = cur
+                    try:
+                        self.parser.parseBlocks(cur, blocks_or_none or [])
+                    finally:
+                        self._current_parent = prev_parent
+                    continue
 
-        elif md_attr == 'span':
-            # Span elements need to be recursively processed for block elements and raw HTML
-            # as their content is not normally accessed by block processors, so expand stashed
-            # HTML under the span. Span content itself will not be parsed here, but will await
-            # the inline parser.
-            block = element.text if element.text is not None else ''
-            element.text = ''
-            child = None
-            start = 0
+                prev_state: list[Any] | None = None
+                if saved_state is not None:
+                    prev_state = list(self.parser.state)
+                    self.parser.state[:] = saved_state
+                try:
+                    md_attr = cur.attrib.pop('markdown', 'off')
 
-            # Search the content for HTML placeholders and process the elements
-            for m in util.HTML_PLACEHOLDER_RE.finditer(block):
-                index = int(m.group(1))
-                el = self.parser.md.htmlStash.rawHtmlBlocks[index]
-                end = m.start()
+                    if md_attr == 'block':
+                        # Parse the block elements content as Markdown
+                        if cur.text:
+                            block = cur.text.rstrip('\n')
+                            cur.text = ''
+                            prev_parent = self._current_parent
+                            self._current_parent = cur
+                            try:
+                                self.parser.parseBlocks(cur, block.split('\n\n'))
+                            finally:
+                                self._current_parent = prev_parent
 
-                if isinstance(el, etree.Element):
-                    # Replace the placeholder with the element and process it.
-                    # Content after the placeholder should be attached to the tail.
-                    if child is None:
-                        element.text += block[start:end]
+                    elif md_attr == 'span':
+                        # Span elements need to be recursively processed for block elements and raw HTML
+                        # as their content is not normally accessed by block processors, so expand stashed
+                        # HTML under the span. Span content itself will not be parsed here, but will await
+                        # the inline parser.
+                        block = cur.text if cur.text is not None else ''
+                        cur.text = ''
+                        child = None
+                        start = 0
+                        children = []
+
+                        # Search the content for HTML placeholders and process the elements
+                        for m in util.HTML_PLACEHOLDER_RE.finditer(block):
+                            index = int(m.group(1))
+                            el = self.parser.md.htmlStash.rawHtmlBlocks[index]
+                            end = m.start()
+
+                            if isinstance(el, etree.Element):
+                                # Replace the placeholder with the element and process it.
+                                # Content after the placeholder should be attached to the tail.
+                                if child is None:
+                                    cur.text += block[start:end]
+                                else:
+                                    child.tail += block[start:end]
+                                cur.append(el)
+                                children.append(el)
+                                child = el
+                                if child.tail is None:
+                                    child.tail = ''
+                                self.parser.md.htmlStash.rawHtmlBlocks[index] = ''
+
+                            else:
+                                # Not an element object, so insert content back into the element
+                                if child is None:
+                                    cur.text += block[start:end]
+                                else:
+                                    child.tail += block[start:end]
+                            start = end
+
+                        # Insert anything left after last element
+                        if child is None:
+                            cur.text += block[start:]
+                        else:
+                            child.tail += block[start:]
+
+                        for el in reversed(children):
+                            stack.append(('element', el, None, None))
+
                     else:
-                        child.tail += block[start:end]
-                    element.append(el)
-                    self.parse_element_content(el)
-                    child = el
-                    if child.tail is None:
-                        child.tail = ''
-                    self.parser.md.htmlStash.rawHtmlBlocks.pop(index)
-                    self.parser.md.htmlStash.rawHtmlBlocks.insert(index, '')
-
-                else:
-                    # Not an element object, so insert content back into the element
-                    if child is None:
-                        element.text += block[start:end]
-                    else:
-                        child.tail += block[start:end]
-                start = end
-
-            # Insert anything left after last element
-            if child is None:
-                element.text += block[start:]
-            else:
-                child.tail += block[start:]
-
-        else:
-            # Disable inline parsing for everything else
-            if element.text is None:
-                element.text = ''
-            element.text = util.AtomicString(element.text)
-            for child in list(element):
-                self.parse_element_content(child)
-                if child.tail:
-                    child.tail = util.AtomicString(child.tail)
+                        # Disable inline parsing for everything else
+                        if cur.text is None:
+                            cur.text = ''
+                        cur.text = util.AtomicString(cur.text)
+                        children = list(cur)
+                        for ch in children:
+                            if ch.tail:
+                                ch.tail = util.AtomicString(ch.tail)
+                        for ch in reversed(children):
+                            stack.append(('element', ch, None, None))
+                finally:
+                    if prev_state is not None:
+                        self.parser.state[:] = prev_state
+        finally:
+            self._stack = None
+            self._current_parent = None
 
     def run(self, parent: etree.Element, blocks: list[str]) -> bool:
         m = util.HTML_PLACEHOLDER_RE.match(blocks[0])
@@ -407,14 +454,29 @@ class MarkdownInHtmlProcessor(BlockProcessor):
                 # We have a matched element. Process it.
                 block = blocks.pop(0)
                 parent.append(element)
-                self.parse_element_content(element)
                 # Cleanup stash. Replace element with empty string to avoid confusing postprocessor.
-                self.parser.md.htmlStash.rawHtmlBlocks.pop(index)
-                self.parser.md.htmlStash.rawHtmlBlocks.insert(index, '')
+                self.parser.md.htmlStash.rawHtmlBlocks[index] = ''
                 content = block[m.end(0):]
                 # Ensure the rest of the content gets handled
                 if content:
                     blocks.insert(0, content)
+                if self._stack is not None and parent is self._current_parent:
+                    if blocks:
+                        self._stack.append(('blocks', parent, blocks[:], None))
+                        blocks.clear()
+                    self._stack.append(('element', element, None, None))
+                elif self._stack is not None and util.nearing_recursion_limit():
+                    self._stack.append(('element', element, None, list(self.parser.state)))
+                else:
+                    prev_stack = self._stack
+                    prev_parent = self._current_parent
+                    self._stack = None
+                    self._current_parent = None
+                    try:
+                        self.parse_element_content(element)
+                    finally:
+                        self._stack = prev_stack
+                        self._current_parent = prev_parent
                 # Confirm the match to the `blockparser`.
                 return True
         # No match found.
