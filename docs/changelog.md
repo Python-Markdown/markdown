@@ -16,6 +16,10 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `abbr` extension no longer takes quadratic time in the number of sibling
+  elements in a block or of abbreviations in one text. It searched the parent
+  for the position of every element it walked, and for each abbreviation it
+  inserted at the front of the element and copied the text before the match.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).

@@ -102,28 +102,39 @@ class AbbrTreeprocessor(Treeprocessor):
         abbr.tail = tail
         return abbr
 
-    def iter_element(self, el: etree.Element, parent: etree.Element | None = None) -> None:
-        ''' Recursively iterate over elements, run regex on text and wrap matches in `abbr` tags. '''
-        for child in reversed(el):
-            self.iter_element(child, el)
+    def insert_elements(self, text: str, parent: etree.Element, index: int) -> str:
+        '''
+        Insert an `abbr` element into `parent` at `index` for every abbreviation in `text`.
+
+        The text which follows an abbreviation is carried on the tail of its element, so only
+        the text before the first abbreviation is left over and returned.
+        '''
+        matches = [m for m in self.RE.finditer(text) if self.abbrs[m.group(0)]]
+        if not matches:
+            return text
+        ends = [m.start() for m in matches[1:]]
+        ends.append(len(text))
+        parent[index:index] = [
+            self.create_element(self.abbrs[m.group(0)], m.group(0), text[m.end():end])
+            for m, end in zip(matches, ends)
+        ]
+        return text[:matches[0].start()]
+
+    def iter_element(self, el: etree.Element, parent: etree.Element | None = None, index: int = 0) -> None:
+        '''
+        Recursively iterate over elements, run regex on text and wrap matches in `abbr` tags.
+
+        `index` is the position of `el` in `parent`, which is where the elements for any
+        abbreviation in the tail of `el` are inserted.
+        '''
+        for i in reversed(range(len(el))):
+            self.iter_element(el[i], el, i)
         if text := el.text:
             if not isinstance(text, AtomicString):
-                for m in reversed(list(self.RE.finditer(text))):
-                    if self.abbrs[m.group(0)]:
-                        abbr = self.create_element(self.abbrs[m.group(0)], m.group(0), text[m.end():])
-                        el.insert(0, abbr)
-                        text = text[:m.start()]
-                el.text = text
+                el.text = self.insert_elements(text, el, 0)
         if parent is not None and el.tail:
-            tail = el.tail
-            index = list(parent).index(el) + 1
-            if not isinstance(tail, AtomicString):
-                for m in reversed(list(self.RE.finditer(tail))):
-                    if self.abbrs[m.group(0)]:
-                        abbr = self.create_element(self.abbrs[m.group(0)], m.group(0), tail[m.end():])
-                        parent.insert(index, abbr)
-                        tail = tail[:m.start()]
-                el.tail = tail
+            if not isinstance(el.tail, AtomicString):
+                el.tail = self.insert_elements(el.tail, parent, index + 1)
 
     def run(self, root: etree.Element) -> etree.Element | None:
         ''' Step through tree to find known abbreviations. '''

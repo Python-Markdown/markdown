@@ -528,6 +528,28 @@ class TestAbbr(TestCase):
             '<p>' + '*[a]\n' * (count - 1) + '*[a]</p>'
         )
 
+    def test_abbr_many_siblings(self):
+        """
+        The position of an element in its parent should be carried through the
+        walk rather than searched for in the parent on every element.
+        """
+        count = 20000
+        self.assertMarkdownRenders(
+            '*[HTML]: Hyper Text Markup Language\n\n' + '- item\n' * count,
+            '<ul>\n' + '<li>item</li>\n' * count + '</ul>'
+        )
+
+    def test_abbr_many_occurrences(self):
+        """
+        An abbreviation in a text should cost no more than the text which
+        follows it up to the next one.
+        """
+        count = 60000
+        self.assertMarkdownRenders(
+            '*[a]: b\n\n' + 'a ' * count,
+            '<p>' + '<abbr title="b">a</abbr> ' * count + '</p>'
+        )
+
     def test_abbr_with_attr_list(self):
         self.assertMarkdownRenders(
             self.dedent(
