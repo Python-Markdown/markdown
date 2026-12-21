@@ -137,6 +137,7 @@ class FootnoteExtension(Extension):
         """ Clear footnotes on reset, and prepare for distinct document. """
         self.footnote_order: list[str] = []
         self.footnotes: OrderedDict[str, str] = OrderedDict()
+        self._footnote_div: etree.Element | None = None
         self.unique_prefix += 1
         self.found_refs = {}
         self.used_refs = set()
@@ -466,15 +467,14 @@ class FootnotePostTreeprocessor(Treeprocessor):
                 self.add_duplicates(li, count)
 
     def run(self, root: etree.Element) -> None:
-        """ Crawl the footnote div and add missing duplicate footnotes. """
+        """ Add backlinks for repeated references to the generated footnotes. """
         self.offset = 0
-        for div in root.iter('div'):
-            if div.attrib.get('class', '') == 'footnote':
-                # Footnotes should be under the first ordered list under
-                # the footnote div.  So once we find it, quit.
-                for ol in div.iter('ol'):
-                    self.handle_duplicates(ol)
-                    break
+        div = self.footnotes._footnote_div
+        self.footnotes._footnote_div = None
+        if div is not None:
+            ol = div.find('ol')
+            if ol is not None:
+                self.handle_duplicates(ol)
 
 
 class FootnoteTreeprocessor(Treeprocessor):
@@ -485,6 +485,8 @@ class FootnoteTreeprocessor(Treeprocessor):
 
     def run(self, root: etree.Element) -> None:
         footnotesDiv = self.footnotes.makeFootnotesDiv(root)
+        # Later processors need this exact element. Author HTML can use the same class.
+        self.footnotes._footnote_div = footnotesDiv
         if footnotesDiv is not None:
             result = self.footnotes.findFootnotesPlaceholder(root)
             if result:
@@ -507,13 +509,9 @@ class FootnoteReorderingProcessor(Treeprocessor):
         self.footnotes = footnotes
 
     def run(self, root: etree.Element) -> None:
-        if not self.footnotes.footnotes:
-            return
-        if self.footnotes.footnote_order != list(self.footnotes.footnotes.keys()):
-            for div in root.iter('div'):
-                if div.attrib.get('class', '') == 'footnote':
-                    self.reorder_footnotes(div)
-                    break
+        div = self.footnotes._footnote_div
+        if div is not None and self.footnotes.footnote_order != list(self.footnotes.footnotes.keys()):
+            self.reorder_footnotes(div)
 
     def reorder_footnotes(self, parent: etree.Element) -> None:
         old_list = parent.find('ol')

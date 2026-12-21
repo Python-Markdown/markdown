@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix a crash when the `extra` extension renders a numbered list inside
+  `<div class="footnote" markdown="1">`. The `footnotes` extension now limits
+  reordering and backlink processing to the list it creates.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).

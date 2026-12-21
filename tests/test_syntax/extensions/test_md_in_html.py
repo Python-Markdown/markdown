@@ -1206,6 +1206,34 @@ class TestMdInHTML(TestCase):
             extensions=['md_in_html', 'footnotes']
         )
 
+    def test_md1_footnote_class_without_footnotes(self):
+        self.assertMarkdownRenders(
+            '<div class="footnote" markdown="1">\n1. Source\n</div>',
+            '<div class="footnote">\n<ol>\n<li>Source</li>\n</ol>\n</div>',
+            extensions=['extra']
+        )
+
+    def test_md1_footnote_class_with_footnotes(self):
+        md = Markdown(
+            extensions=['md_in_html', 'footnotes'],
+            extension_configs={'footnotes': {'USE_DEFINITION_ORDER': False}}
+        )
+        html = md.convert(self.dedent(
+            """
+            <div class="footnote" markdown="1">
+            1. Source
+            </div>
+
+            First[^b], again[^b] and second[^a].
+
+            [^a]: Second note.
+            [^b]: First note.
+            """
+        ))
+        self.assertIn('<div class="footnote">\n<ol>\n<li>Source</li>\n</ol>\n</div>', html)
+        self.assertLess(html.index('<li id="fn:b">'), html.index('<li id="fn:a">'))
+        self.assertIn('href="#fnref2:b"', html)
+
     def test_md1_code_void_tag(self):
 
         # https://github.com/Python-Markdown/markdown/issues/1075
