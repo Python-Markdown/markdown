@@ -22,7 +22,7 @@ See the [Contributing Guide](contributing.md) for details.
 * The `separator` of the `toc` extension is escaped before it is used in a
   regular expression in `slugify`. A separator such as `^` no longer turns
   the words of the id into separators, and a separator of `\` no longer
-  raises an error.
+  raises an error (#1747).
 * Apply the rule of 3 consistently: when the opener can both open and close
   (`a**a*`), text after several spans that close together ends up in the right
   span, and a hard line break next to a delimiter counts as white space (#1743).
