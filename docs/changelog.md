@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Avoid `RecursionError` on deeply nested HTML elements in the `md_in_html`
+  extension and `PrettifyTreeprocessor` by processing nested elements
+  iteratively.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).

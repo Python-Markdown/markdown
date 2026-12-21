@@ -1586,6 +1586,83 @@ class TestMdInHTML(TestCase):
         )
         self.assertEqual(md.convert(src), '<a-b>\n<p><em>asdf</em></p>\n</a-b>')
 
+    def test_deeply_nested_markdown_block(self):
+        depth = 1200
+        src = '<div markdown="1">\n' * depth + '*a*\n' + '</div>\n' * depth
+        expected = '<div>\n' * depth + '<p><em>a</em></p>\n' + '</div>\n' * depth
+        self.assertMarkdownRenders(src, expected.rstrip('\n'), extensions=['md_in_html'])
+
+    def test_deeply_nested_markdown_block_with_siblings(self):
+        depth = 600
+        src = (
+            '<div markdown="1">\n' * depth
+            + 'a\n'
+            + '\n\nb\n</div>\n' * depth
+        )
+        expected = (
+            '<div>\n' * depth
+            + '<p>a</p>\n'
+            + '<p>b</p>\n</div>\n' * depth
+        )
+        self.assertMarkdownRenders(src, expected.rstrip('\n'), extensions=['md_in_html'])
+
+    def test_deeply_nested_markdown_span(self):
+        depth = 1200
+        src = '<div markdown="span">\n' * depth + '*a*\n' + '</div>\n' * depth
+        out = Markdown(extensions=['md_in_html']).convert(src)
+        self.assertEqual(out.count('<div>'), depth)
+        self.assertEqual(out.count('</div>'), depth)
+        self.assertIn('<em>a</em>', out)
+
+    def test_deeply_nested_markdown_off(self):
+        depth = 1200
+        src = (
+            '<div markdown="1">\n'
+            + '<div markdown="0">\n' * depth
+            + '*a*\n'
+            + '</div>\n' * (depth + 1)
+        )
+        out = Markdown(extensions=['md_in_html']).convert(src)
+        self.assertEqual(out.count('<div>'), depth + 1)
+        self.assertEqual(out.count('</div>'), depth + 1)
+        self.assertIn('*a*', out)
+        self.assertNotIn('<em>', out)
+
+    def test_deeply_nested_markdown_block_with_extra(self):
+        depth = 1200
+        src = '<div markdown="1">\n' * depth + '*a*\n' + '</div>\n' * depth
+        out = Markdown(extensions=['extra']).convert(src)
+        self.assertEqual(out.count('<div>'), depth)
+        self.assertIn('<p><em>a</em></p>', out)
+
+    def test_deeply_nested_alternating_admonition_and_blockquote(self):
+        depth = 300
+        adm_lines = ['<div markdown="1">']
+        for i in range(depth):
+            indent = '    ' * i
+            adm_lines.append(f'{indent}!!! note')
+            adm_lines.append(f'{indent}    <div markdown="1">')
+        adm_lines.append('    ' * depth + '    a')
+        for i in range(depth - 1, -1, -1):
+            adm_lines.append('    ' * i + '    </div>')
+        adm_lines.append('</div>')
+        out_adm = Markdown(extensions=['md_in_html', 'admonition']).convert('\n'.join(adm_lines))
+        self.assertEqual(out_adm.count('class="admonition note"'), depth)
+        self.assertIn('a', out_adm)
+
+        bq_lines = ['<div markdown="1">']
+        for i in range(depth):
+            prefix = '> ' * (i + 1)
+            bq_lines.append(f'{prefix}<div markdown="1">')
+        bq_lines.append('> ' * depth + 'a')
+        for i in range(depth - 1, -1, -1):
+            prefix = '> ' * (i + 1)
+            bq_lines.append(f'{prefix}</div>')
+        bq_lines.append('</div>')
+        out_bq = Markdown(extensions=['md_in_html']).convert('\n'.join(bq_lines))
+        self.assertIn('<blockquote>', out_bq)
+        self.assertIn('a', out_bq)
+
 
 def load_tests(loader, tests, pattern):
     """ Ensure `TestHTMLBlocks` doesn't get run twice by excluding it here. """
