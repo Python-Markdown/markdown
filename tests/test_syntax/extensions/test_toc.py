@@ -225,6 +225,30 @@ class TestTOC(TestCase):
             extensions=[TocExtension(), 'attr_list']
         )
 
+    def testRawHTMLAroundInlineTagInHeading(self):
+        heading = 'Image <img src=`x` onerror=alert(1)> support'
+        rendered = 'Image <img src=<code>x</code> onerror=alert(1)> support'
+        self.assertMarkdownRenders(
+            f'# {heading}',
+            f'<h1 id="image-img-srcx-onerroralert1-support">{rendered}</h1>',
+            expected_attrs={
+                'toc': (
+                    '<div class="toc">\n<ul>\n'
+                    '<li><a href="#image-img-srcx-onerroralert1-support">'
+                    'Image &lt;img src=x onerror=alert(1)&gt; support</a></li>\n'
+                    '</ul>\n</div>\n'
+                ),
+                'toc_tokens': [{
+                    'level': 1,
+                    'id': 'image-img-srcx-onerroralert1-support',
+                    'name': 'Image &lt;img src=x onerror=alert(1)&gt; support',
+                    'html': rendered,
+                    'data-toc-label': '',
+                    'children': []
+                }]
+            }
+        )
+
     def testUniqueIds(self):
         self.assertMarkdownRenders(
             self.dedent(

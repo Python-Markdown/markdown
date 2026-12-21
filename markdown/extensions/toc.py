@@ -404,7 +404,10 @@ class TocTreeprocessor(Treeprocessor):
             if isinstance(el.tag, str) and self.header_rgx.match(el.tag):
                 self.set_level(el)
                 innerhtml = render_inner_html(remove_fnrefs(el), self.md)
-                name = strip_tags(innerhtml)
+                # `strip_tags` removes the tags of the rendered heading, but raw HTML
+                # which was never a complete tag stays in the text as it was written,
+                # so escape the result like the `data-toc-label` value below.
+                name = escape_cdata(strip_tags(innerhtml))
 
                 # Do not override pre-existing ids
                 if not el.attrib.get("id"):
