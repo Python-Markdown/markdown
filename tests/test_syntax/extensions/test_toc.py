@@ -1211,6 +1211,27 @@ class TestTOC(TestCase):
             extensions=[TocExtension(permalink=True, permalink_title="")]
         )
 
+    def testSeparator(self):
+        self.assertMarkdownRenders(
+            '# Some  Header',
+            '<h1 id="some_header">Some  Header</h1>',
+            extensions=[TocExtension(separator='_')]
+        )
+
+    def testSeparatorWithRegexSpecialChar(self):
+        self.assertMarkdownRenders(
+            '# Some  Header Text',
+            '<h1 id="some^header^text">Some  Header Text</h1>',
+            extensions=[TocExtension(separator='^')]
+        )
+
+    def testSeparatorWithBackslash(self):
+        self.assertMarkdownRenders(
+            '# Some  Header Text',
+            '<h1 id="some\\header\\text">Some  Header Text</h1>',
+            extensions=[TocExtension(separator='\\')]
+        )
+
     def testPermalinkWithUnicodeInID(self):
         from markdown.extensions.toc import slugify_unicode
         self.assertMarkdownRenders(
