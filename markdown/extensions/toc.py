@@ -161,13 +161,17 @@ def run_postprocessors(text: str, md: Markdown) -> str:
 
 def render_inner_html(el: etree.Element, md: Markdown) -> str:
     """ Fully render inner html of an `etree` element as a string. """
-    # The `UnescapeTreeprocessor` runs after `toc` extension so run here.
-    text = unescape(md.serializer(el))
+    text = md.serializer(el)
 
     # strip parent tag
     start = text.index('>') + 1
     end = text.rindex('<')
-    text = text[start:end].strip()
+    text = text[start:end]
+
+    # The `UnescapeTreeprocessor` runs after `toc` extension so run here. The
+    # serializer escapes `<` and `>` in text and in attribute values, so the
+    # positions above only hold while the escapes are still in place.
+    text = unescape(text).strip()
 
     return run_postprocessors(text, md)
 

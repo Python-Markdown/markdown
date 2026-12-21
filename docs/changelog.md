@@ -16,6 +16,10 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `toc` extension no longer takes the heading label from the wrong part
+  of the rendered heading when one of the heading's own attributes holds an
+  escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed
+  after the parent tag is stripped rather than before (#1753).
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).
