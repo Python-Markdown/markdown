@@ -16,6 +16,10 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `toc` extension no longer takes the heading label from the wrong part
+  of the rendered heading when one of the heading's own attributes holds an
+  escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed
+  after the parent tag is stripped rather than before (#1753).
 * Escape the `name` of each heading in the `toc` extension's `toc_tokens`, as the
   value of `data-toc-label` already was. Stripping the tags of a rendered heading
   leaves raw HTML which was never a complete tag as it was written, and removing
@@ -25,6 +29,10 @@ See the [Contributing Guide](contributing.md) for details.
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).
+* The `separator` of the `toc` extension is escaped before it is used in a
+  regular expression in `slugify`. A separator such as `^` no longer turns
+  the words of the id into separators, and a separator of `\` no longer
+  raises an error (#1747).
 * Apply the rule of 3 consistently: when the opener can both open and close
   (`a**a*`), text after several spans that close together ends up in the right
   span, and a hard line break next to a delimiter counts as white space (#1743).
@@ -43,6 +51,10 @@ See the [Contributing Guide](contributing.md) for details.
   regression in 3.11.4. The closing bracket for each index of the text is now
   found only when a link's bracket does not close, rather than once for every
   link (#1664).
+* The inline treeprocessor no longer takes quadratic time when it runs over
+  a paragraph which already has many inline elements, as with the `smarty`
+  extension. The tail of each element was placed by searching its parent for
+  the element (#1742).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,

@@ -381,7 +381,7 @@ class InlineProcessor(Treeprocessor):
                 self.ancestors.append(currElement.tag.lower())
 
             insertQueue = []
-            for child in currElement:
+            for index, child in enumerate(currElement):
                 if child.text and not isinstance(
                     child.text, util.AtomicString
                 ):
@@ -403,7 +403,7 @@ class InlineProcessor(Treeprocessor):
                     tailResult = self.__processPlaceholders(tail, dumby, False)
                     if dumby.tail:
                         child.tail = dumby.tail
-                    pos = list(currElement).index(child) + 1
+                    pos = index + 1
                     tailResult.reverse()
                     for newChild in tailResult:
                         self.parent_map[newChild[0]] = currElement
