@@ -43,7 +43,15 @@ def slugify(value: str, separator: str, unicode: bool = False) -> str:
         # Replace Extended Latin characters with ASCII, i.e. `žlutý` => `zluty`
         value = unicodedata.normalize('NFKD', value)
         value = value.encode('ascii', 'ignore').decode('ascii')
-    value = re.sub(r'[^\w\s-]', '', value).strip().lower()
+        value = re.sub(r'[^\w\s-]', '', value).strip().lower()
+    else:
+        # `\w` does not match combining marks (Unicode category M), which are
+        # part of almost every word in Indic scripts, so keep them as well.
+        value = ''.join(
+            char for char in value
+            if char.isalnum() or char in '_-' or char.isspace()
+            or unicodedata.category(char).startswith('M')
+        ).strip().lower()
     # Use a function as the replacement so that backslashes in `separator` are not processed as escapes.
     return re.sub(r'[{}\s]+'.format(re.escape(separator)), lambda m: separator, value)
 
