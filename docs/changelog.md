@@ -16,6 +16,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `md_in_html` extension stops parsing Markdown in elements nested close
+  to the recursion limit, instead of raising a `RecursionError`.
 * The `toc` extension no longer takes the heading label from the wrong part
   of the rendered heading when one of the heading's own attributes holds an
   escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed

@@ -27,6 +27,17 @@ from markdown import Markdown
 from xml.etree.ElementTree import Element
 
 
+class TestMdInHtmlNestingLimit(TestCase):
+    """ Deeply nested `markdown="1"` elements must not raise `RecursionError`. """
+
+    def test_deeply_nested_elements(self):
+        depth = 400
+        source = '<div markdown="1">\n' * depth + 'x\n' + '</div>\n' * depth
+        output = Markdown(extensions=['md_in_html']).convert(source)
+        self.assertEqual(output.count('<div'), depth)
+        self.assertIn('x', output)
+
+
 class TestMarkdownInHTMLPostProcessor(TestCase):
     """ Ensure any remaining elements in HTML stash are properly serialized. """
 
