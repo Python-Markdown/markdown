@@ -17,11 +17,14 @@ See the [Contributing Guide](contributing.md) for details.
 ### Fixed
 
 * The `md_in_html` extension stops parsing Markdown in elements nested close
-  to the recursion limit, instead of raising a `RecursionError`.
+  to the recursion limit, instead of raising a `RecursionError` (#1758).
+* The `smarty` extension now closes a quote which stands alone after an inline
+  element at the end of a block or line, as in `"*text*"` or `"[text](url)"`.
+  It was rendered as a second opening quote (#1757).
 * The `toc` extension no longer takes the heading label from the wrong part
   of the rendered heading when one of the heading's own attributes holds an
   escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed
-  after the parent tag is stripped rather than before (#1753).
+  after the parent tag is stripped rather than before (#1754).
 * Escape the `name` of each heading in the `toc` extension's `toc_tokens`, as the
   value of `data-toc-label` already was. Stripping the tags of a rendered heading
   leaves raw HTML which was never a complete tag as it was written, and removing
