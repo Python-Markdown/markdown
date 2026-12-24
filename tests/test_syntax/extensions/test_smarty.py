@@ -85,6 +85,33 @@ class TestSmarty(TestCase):
             "<p><em>Custer</em>&rsquo;s Last Stand</p>"
         )
 
+    def test_closing_quote_after_element(self):
+        self.assertMarkdownRenders(
+            '"*Emphasis*"',
+            '<p>&ldquo;<em>Emphasis</em>&rdquo;</p>'
+        )
+        self.assertMarkdownRenders(
+            'Read \'the [docs](http://example.com)\'',
+            '<p>Read &lsquo;the <a href="http://example.com">docs</a>&rsquo;</p>'
+        )
+        self.assertMarkdownRenders(
+            '"He said \'**no**\'"',
+            '<p>&ldquo;He said &lsquo;<strong>no</strong>&rsquo;&rdquo;</p>'
+        )
+        self.assertMarkdownRenders(
+            '"`code`"  \n"*next*"',
+            '<p>&ldquo;<code>code</code>&rdquo;<br />\n&ldquo;<em>next</em>&rdquo;</p>'
+        )
+        self.assertMarkdownRenders(
+            '**Quote:**"*text*" he said',
+            '<p><strong>Quote:</strong>&ldquo;<em>text</em>&rdquo; he said</p>'
+        )
+        self.assertMarkdownRenders(
+            '"*Emphasis*"',
+            '<p>"<em>Emphasis</em>"</p>',
+            extension_configs={'smarty': {'smart_quotes': False}}
+        )
+
     def test_years(self):
         self.assertMarkdownRenders("1440--80's", '<p>1440&ndash;80&rsquo;s</p>')
         self.assertMarkdownRenders("1440--'80s", '<p>1440&ndash;&rsquo;80s</p>')

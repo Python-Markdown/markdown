@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `smarty` extension now closes a quote which stands alone after an inline
+  element at the end of a block or line, as in `"*text*"` or `"[text](url)"`.
+  It was rendered as a second opening quote (#1757).
 * The `toc` extension no longer takes the heading label from the wrong part
   of the rendered heading when one of the heading's own attributes holds an
   escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed
