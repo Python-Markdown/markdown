@@ -22,7 +22,7 @@ See the [Contributing Guide](contributing.md) for details.
 * The `toc` extension no longer takes the heading label from the wrong part
   of the rendered heading when one of the heading's own attributes holds an
   escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed
-  after the parent tag is stripped rather than before (#1753).
+  after the parent tag is stripped rather than before (#1754).
 * Escape the `name` of each heading in the `toc` extension's `toc_tokens`, as the
   value of `data-toc-label` already was. Stripping the tags of a rendered heading
   leaves raw HTML which was never a complete tag as it was written, and removing
