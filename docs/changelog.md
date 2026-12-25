@@ -12,6 +12,13 @@ and this project adheres to the
 [Python Version Specification](https://packaging.python.org/en/latest/specifications/version-specifiers/).
 See the [Contributing Guide](contributing.md) for details.
 
+## [Unreleased]
+
+### Fixed
+
+* Fix quadratic rendering time for deeply nested square brackets which are all
+  closed, a regression in 3.11.5.
+
 ## [3.11.5] - 2026-12-24
 
 ### Fixed
