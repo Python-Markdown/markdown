@@ -12,6 +12,13 @@ and this project adheres to the
 [Python Version Specification](https://packaging.python.org/en/latest/specifications/version-specifiers/).
 See the [Contributing Guide](contributing.md) for details.
 
+## Unreleased
+
+### Fixed
+
+* Loading a new glossary with `AbbrExtension.load_glossary` now replaces
+  older definitions of the same abbreviation on the next reset.
+
 ## [3.11.5] - 2026-12-24
 
 ### Fixed
