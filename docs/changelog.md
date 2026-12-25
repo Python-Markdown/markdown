@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `toc` extension's `slugify_unicode` now keeps combining marks, which
+  Indic vowel signs and viramas are made of, so a heading such as
+  `# हिन्दी भाषा` gets the id `हिन्दी-भाषा` instead of `हनद-भष` (#1753).
 * The `smarty` extension now closes a quote which stands alone after an inline
   element at the end of a block or line, as in `"*text*"` or `"[text](url)"`.
   It was rendered as a second opening quote (#1757).

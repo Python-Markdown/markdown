@@ -43,7 +43,15 @@ def slugify(value: str, separator: str, unicode: bool = False) -> str:
         # Replace Extended Latin characters with ASCII, i.e. `žlutý` => `zluty`
         value = unicodedata.normalize('NFKD', value)
         value = value.encode('ascii', 'ignore').decode('ascii')
-    value = re.sub(r'[^\w\s-]', '', value).strip().lower()
+        value = re.sub(r'[^\w\s-]', '', value)
+    else:
+        # `\w` matches no combining mark, and Indic vowel signs and viramas are made of them, so those words would
+        # lose a letter of every syllable. Keep them along with what the pattern above would have kept.
+        value = ''.join(
+            char for char in value
+            if char.isalnum() or char in '-_' or char.isspace() or unicodedata.category(char).startswith('M')
+        )
+    value = value.strip().lower()
     # Use a function as the replacement so that backslashes in `separator` are not processed as escapes.
     return re.sub(r'[{}\s]+'.format(re.escape(separator)), lambda m: separator, value)
 

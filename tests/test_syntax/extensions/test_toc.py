@@ -1289,6 +1289,17 @@ class TestTOC(TestCase):
             extensions=[TocExtension(permalink=True, slugify=slugify_unicode)]
         )
 
+    def testPermalinkWithCombiningMarksInID(self):
+        from markdown.extensions.toc import slugify_unicode
+        self.assertMarkdownRenders(
+            '# हिन्दी भाषा',
+            '<h1 id="हिन्दी-भाषा">'                                                              # noqa
+                'हिन्दी भाषा'                                                                      # noqa
+                '<a class="headerlink" href="#हिन्दी-भाषा" title="Permanent link">&para;</a>'  # noqa
+            '</h1>',                                                                               # noqa
+            extensions=[TocExtension(permalink=True, slugify=slugify_unicode)]
+        )
+
     def testPermalinkWithUnicodeTitle(self):
         from markdown.extensions.toc import slugify_unicode
         self.assertMarkdownRenders(
