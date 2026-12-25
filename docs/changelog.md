@@ -12,6 +12,13 @@ and this project adheres to the
 [Python Version Specification](https://packaging.python.org/en/latest/specifications/version-specifiers/).
 See the [Contributing Guide](contributing.md) for details.
 
+## Unreleased
+
+### Fixed
+
+* Footnotes now follow the order of their references when `UNIQUE_IDS` is
+  enabled and `USE_DEFINITION_ORDER` is disabled.
+
 ## [3.11.5] - 2026-12-24
 
 ### Fixed

@@ -125,6 +125,7 @@ The following options are provided to configure the output:
 
 * **`USE_DEFINITION_ORDER`**:
     Order footnotes by definition order (`True`) or by document order (`False`).
+    This also applies when `UNIQUE_IDS` is enabled.
     Defaults to `True`.
 
     The default behavior matches the behavior prior to this option being added. 

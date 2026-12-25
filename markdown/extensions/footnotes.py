@@ -520,8 +520,10 @@ class FootnoteReorderingProcessor(Treeprocessor):
         parent.remove(old_list)
         items = old_list.findall('li')
 
+        prefix = self.footnotes.makeFootnoteId('')
+
         def order_by_id(li) -> int:
-            id = li.attrib.get('id', '').split(self.footnotes.get_separator(), 1)[-1]
+            id = li.attrib.get('id', '').removeprefix(prefix)
             return (
                 self.footnotes.footnote_order.index(id)
                 if id in self.footnotes.footnote_order
