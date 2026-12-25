@@ -275,3 +275,56 @@ class TestAdmonition(TestCase):
             '<h1>Header</h1>\n' * (count - 1) + '<h1>Header</h1>',
             extensions=['admonition']
         )
+
+    def test_non_admonition_div_substring_class(self):
+        """
+        A preceding `<div>` whose class only contains `admonition` as a
+        substring should not absorb a following indented block.
+        """
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                <div class="not-admonition" markdown="1">
+                hello
+                </div>
+
+                    code block
+                '''
+            ),
+            self.dedent(
+                '''
+                <div class="not-admonition">
+                <p>hello</p>
+                </div>
+                <pre><code>code block
+                </code></pre>
+                '''
+            ),
+            extensions=['admonition', 'md_in_html']
+        )
+
+    def test_admonition_div_exact_class_token(self):
+        """
+        A preceding `<div>` that includes `admonition` as a separate class
+        token should still accept a following indented block.
+        """
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                <div class="custom admonition note" markdown="1">
+                hello
+                </div>
+
+                    continued
+                '''
+            ),
+            self.dedent(
+                '''
+                <div class="custom admonition note">
+                <p>hello</p>
+                <p>continued</p>
+                </div>
+                '''
+            ),
+            extensions=['admonition', 'md_in_html']
+        )
