@@ -17,7 +17,7 @@ See the [Contributing Guide](contributing.md) for details.
 ### Fixed
 
 * Fix quadratic rendering time for deeply nested square brackets which are all
-  closed, a regression in 3.11.5.
+  closed, a regression in 3.11.5 (#1764).
 
 ## [3.11.5] - 2026-12-24
 
