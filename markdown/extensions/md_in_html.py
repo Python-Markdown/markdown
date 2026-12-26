@@ -336,6 +336,10 @@ class MarkdownInHtmlProcessor(BlockProcessor):
 
         md_attr = element.attrib.pop('markdown', 'off')
 
+        if md_attr != 'off' and util.nearing_recursion_limit():
+            # Stop parsing Markdown in content which is nested too deeply.
+            md_attr = 'off'
+
         if md_attr == 'block':
             # Parse the block elements content as Markdown
             if element.text:
