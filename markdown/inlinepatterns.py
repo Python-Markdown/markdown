@@ -1177,6 +1177,7 @@ class LinkInlineProcessor(InlineProcessor):
     RE_LINK = re.compile(r'''\(\s*(?:(<[^<>]*>)\s*(?:('[^']*'|"[^"]*")\s*)?\))?''', re.DOTALL | re.UNICODE)
     RE_TITLE_CLEAN = re.compile(r'\s')
     RE_BRACKETS = re.compile(r'[\[\]]')
+    RE_PARENTHESES_QUOTES = re.compile(r'[()\'"]')
 
     def __init__(self, pattern: str, md: Markdown | None = None):
         super().__init__(pattern, md)
@@ -1185,6 +1186,13 @@ class LinkInlineProcessor(InlineProcessor):
         self._bracket_data: str | None = None
         self._bracket_start: int = 0
         self._bracket_ends: dict[int, int] = {}
+        # The text which `getLink` last scanned to the end of.
+        self._link_data: str | None = None
+        # The length of the scanned part, which is always at the end of that text.
+        self._link_scanned: int = 0
+        # Each `(` in the scanned part which does not start a link, as a distance from the
+        # end of the text. That distance stays the same when an earlier match is replaced.
+        self._link_unclosed: set[int] = set()
 
     def handleMatch(self, m: re.Match[str], data: str) -> tuple[etree.Element | None, int | None, int | None]:
         """ Return an `a` [`Element`][xml.etree.ElementTree.Element] or `(None, None, None)`. """
@@ -1223,6 +1231,13 @@ class LinkInlineProcessor(InlineProcessor):
             index = m.end(0)
             handled = True
         elif m:
+            # Scanning to the end of the text from every `(` is quadratic, so once that
+            # has happened use what is known about the rest of the text.
+            link_index = index
+            scanned = self._isLinkScanned(data, link_index)
+            if scanned and len(data) - link_index in self._link_unclosed:
+                return '', None, len(data), False
+
             # Track bracket nesting and index in string
             bracket_count = 1
             backtrack_count = 1
@@ -1302,8 +1317,16 @@ class LinkInlineProcessor(InlineProcessor):
                         href = data[start_index:index - 1]
                     break
 
+                # No title closes in the part already scanned, so use the backup.
+                if scanned and backtrack_count == 0:
+                    break
+
                 if c != ' ':
                     last = c
+            else:
+                self._link_data = data
+                self._link_scanned = len(data) - link_index
+                self._link_unclosed = self._findUnclosedLinks(data, link_index)
 
             # We have a scenario: `[test](link"notitle)`
             # When we enter a string, we stop tracking bracket resolution in the main counter,
@@ -1322,6 +1345,50 @@ class LinkInlineProcessor(InlineProcessor):
         href = self.unescape(href).strip()
 
         return href, title, index, handled
+
+    def _isLinkScanned(self, data: str, index: int) -> bool:
+        """Return whether `getLink` has already scanned `data` from `index` to the end."""
+        length = len(data) - index
+        if self._link_data is None or length > self._link_scanned:
+            return False
+        if self._link_data is not data:
+            if not self._link_data.endswith(data[index:]):
+                return False
+            self._link_data = data
+            self._link_scanned = length
+        return True
+
+    @classmethod
+    def _findUnclosedLinks(cls, data: str, index: int) -> set[int]:
+        """Return the position of each `(` from `index` on for which `getLink` finds no end.
+
+        The positions are distances from the end of `data`.
+
+        This must only be used when a scan from `index` has reached the end of `data`.
+        No title closes after `index` then, so a `(` which is still open at the next
+        quote can only be closed by counting the parentheses after that quote.
+        """
+        # The `(` still open at each quote, and the number of parentheses before it.
+        groups: list[tuple[list[int], int]] = []
+        opened: list[int] = []
+        count = 0
+        for m in cls.RE_PARENTHESES_QUOTES.finditer(data, index):
+            c = m.group()
+            if c == '(':
+                opened.append(len(data) - m.start())
+                count += 1
+            elif c == ')':
+                if opened:
+                    opened.pop()
+                count += 1
+            elif opened:
+                groups.append((opened, count))
+                opened = []
+        unclosed = set(opened)
+        for opened, before in groups:
+            # The innermost `(` needs one more parenthesis, the next one two, and so on.
+            unclosed.update(opened[:max(0, len(opened) - (count - before))])
+        return unclosed
 
     def getText(self, data: str, index: int) -> tuple[str, int, bool]:
         """Parse the content between `[]` of the start of an image or link
