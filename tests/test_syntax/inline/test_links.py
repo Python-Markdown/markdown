@@ -177,6 +177,13 @@ class TestInlineLinks(TestCase):
             '<p>' + '[[' * 10000 + '<a href="http://link.com">Text</a></p>'
         )
 
+    def test_many_nested_square_brackets(self):
+        # Each nested bracket used to rescan the text up to its closing bracket.
+        self.assertMarkdownRenders(
+            '[' * 10000 + ']' * 10000,
+            '<p>' + '[' * 10000 + ']' * 10000 + '</p>'
+        )
+
     def test_many_links(self):
         # Each link used to index the brackets in the rest of the text again.
         self.assertMarkdownRenders(
