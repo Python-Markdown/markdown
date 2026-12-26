@@ -1194,8 +1194,8 @@ class LinkInlineProcessor(InlineProcessor):
 
     def __init__(self, pattern: str, md: Markdown | None = None):
         super().__init__(pattern, md)
-        # The text `getText` last scanned to the end of, the index it started from,
-        # and the closing bracket for each index of that text from there on.
+        # The text `getText` last saw, the closing brackets found in it so far, and the
+        # index from which any bracket missing from those is known not to close.
         self._bracket_data: str | None = None
         self._bracket_start: int = 0
         self._bracket_ends: dict[int, int] = {}
@@ -1342,31 +1342,33 @@ class LinkInlineProcessor(InlineProcessor):
         resolving nested square brackets.
 
         """
-        # Scanning to the closing bracket costs no more than the length of the link
-        # text, so only index the brackets after `index` once a scan has run to the
-        # end of `data` without finding one. Scanning from every `[` is quadratic
-        # when the brackets do not close, while indexing every `data` is quadratic
-        # in the number of links, as `data` is rebuilt after each match.
-        if self._bracket_data is not data or index < self._bracket_start:
-            end, ends = self._findBracketEnds(data, index)
-            if ends is None:
-                return data[index:end - 1], end, True
+        # Scanning from every `[` is quadratic when the brackets are nested or do not
+        # close, so remember the closing brackets which each scan passes. Only scan as
+        # far as the closing bracket, as `data` is rebuilt after each match and
+        # indexing all of it every time is quadratic in the number of links.
+        if self._bracket_data is not data:
             self._bracket_data = data
-            self._bracket_start = index
-            self._bracket_ends = ends
+            self._bracket_start = len(data) + 1
+            self._bracket_ends = {}
+        if index not in self._bracket_ends and index < self._bracket_start:
+            ends = self._findBracketEnds(data, index)
+            self._bracket_ends.update(ends)
+            if index not in ends:
+                # Everything from `index` to the end of `data` has been scanned.
+                self._bracket_start = index
         end = self._bracket_ends.get(index)
         if end is None:
             return data[index:], len(data), False
         return data[index:end - 1], end, True
 
     @classmethod
-    def _findBracketEnds(cls, data: str, index: int) -> tuple[int | None, dict[int, int] | None]:
+    def _findBracketEnds(cls, data: str, index: int) -> dict[int, int]:
         """
-        Return the index just past the `]` which closes the bracket before `index`.
+        Scan from `index` to the `]` which closes the bracket before it, or to the end
+        of `data` if that bracket never closes.
 
-        If that bracket never closes, `data` has been scanned to the end, so return
-        `None` for it together with a mapping from each later index whose bracket
-        does close to the index just past the `]` which closes it.
+        Return a mapping from the index after each `[` whose closing bracket was found,
+        including `index` itself, to the index just past the `]` which closes it.
 
         """
         ends: dict[int, int] = {}
@@ -1376,11 +1378,10 @@ class LinkInlineProcessor(InlineProcessor):
             if m.group() == '[':
                 open_ends.append(m.end())
             else:
-                start = open_ends.pop()
-                if start == index:
-                    return m.end(), None
-                ends[start] = m.end()
-        return None, ends
+                ends[open_ends.pop()] = m.end()
+                if not open_ends:
+                    break
+        return ends
 
 
 class ImageInlineProcessor(LinkInlineProcessor):
