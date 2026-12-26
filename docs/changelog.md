@@ -18,13 +18,13 @@ See the [Contributing Guide](contributing.md) for details.
 
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
+* The `md_in_html` extension stops parsing Markdown in elements nested close
+  to the recursion limit, instead of raising a `RecursionError` (#1758).
 
 ## [3.11.5] - 2026-12-24
 
 ### Fixed
 
-* The `md_in_html` extension stops parsing Markdown in elements nested close
-  to the recursion limit, instead of raising a `RecursionError` (#1758).
 * The `smarty` extension now closes a quote which stands alone after an inline
   element at the end of a block or line, as in `"*text*"` or `"[text](url)"`.
   It was rendered as a second opening quote (#1757).
