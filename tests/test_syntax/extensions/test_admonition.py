@@ -276,10 +276,10 @@ class TestAdmonition(TestCase):
             extensions=['admonition']
         )
 
-    def test_non_admonition_div_substring_class(self):
+    def test_non_admonition_div_partial_class(self):
         """
-        A preceding `<div>` whose class only contains `admonition` as a
-        substring should not absorb a following indented block.
+        A preceding `<div>` whose class only contains `admonition` as part
+        of another class name should not absorb a following indented block.
         """
         self.assertMarkdownRenders(
             self.dedent(
