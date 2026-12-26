@@ -29,6 +29,13 @@ class TestFootnotes(TestCase):
     default_kwargs = {'extensions': ['footnotes']}
     maxDiff = None
 
+    def test_reference_order_with_unique_ids(self):
+        md = Markdown(extensions=[FootnoteExtension(UNIQUE_IDS=True, USE_DEFINITION_ORDER=False)])
+        for _ in range(2):
+            html = md.convert('B[^b] A[^a]\n\n[^a]: First definition\n[^b]: Second definition')
+            self.assertLess(html.index('Second definition'), html.index('First definition'))
+            md.reset()
+
     def test_basic_footnote(self):
         self.assertMarkdownRenders(
             self.dedent(

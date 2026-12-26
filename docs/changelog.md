@@ -16,6 +16,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Footnotes now follow the order of their references when `UNIQUE_IDS` is
+  enabled and `USE_DEFINITION_ORDER` is disabled (#1762).
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
 
