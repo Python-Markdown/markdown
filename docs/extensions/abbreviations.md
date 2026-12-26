@@ -68,6 +68,9 @@ A trivial example:
 markdown.markdown(some_text, extensions=['abbr'])
 ```
 
+When using a shared `AbbrExtension`, call `load_glossary` to update definitions
+between documents. The latest definition takes effect after `md.reset()`.
+
 Disabling Abbreviations
 -----------------------
 

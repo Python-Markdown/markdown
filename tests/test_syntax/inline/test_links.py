@@ -184,6 +184,33 @@ class TestInlineLinks(TestCase):
             '<p>' + '[' * 10000 + ']' * 10000 + '</p>'
         )
 
+    def test_unclosed_parentheses(self):
+        self.assertMarkdownRenders(
+            '[a](b [c](d) [e](f) "g',
+            '<p>[a](b <a href="d">c</a> <a href="f">e</a> "g</p>'
+        )
+
+    def test_many_unclosed_parentheses(self):
+        # Each unclosed parenthesis used to rescan the rest of the text.
+        self.assertMarkdownRenders(
+            '[a](b ' * 10000 + '"',
+            '<p>' + '[a](b ' * 10000 + '"</p>'
+        )
+
+    def test_many_unclosed_parentheses_between_links(self):
+        # The rest of the text is not scanned again after a link is replaced.
+        self.assertMarkdownRenders(
+            '[a](b [c](d) ' * 5000,
+            '<p>' + '[a](b <a href="d">c</a> ' * 5000 + '</p>'
+        )
+
+    def test_many_unclosed_quotes_in_links(self):
+        # Each unclosed quote used to search the rest of the text for a title.
+        self.assertMarkdownRenders(
+            '[a](b"c)' * 5000,
+            '<p>' + '<a href="b&quot;c">a</a>' * 5000 + '</p>'
+        )
+
     def test_many_links(self):
         # Each link used to index the brackets in the rest of the text again.
         self.assertMarkdownRenders(
