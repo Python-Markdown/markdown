@@ -12,7 +12,14 @@ and this project adheres to the
 [Python Version Specification](https://packaging.python.org/en/latest/specifications/version-specifiers/).
 See the [Contributing Guide](contributing.md) for details.
 
-## Unreleased
+## [Unreleased]
+
+### Fixed
+
+* Fix quadratic rendering time for deeply nested square brackets which are all
+  closed, a regression in 3.11.5 (#1764).
+
+## [3.11.5] - 2026-12-24
 
 ### Fixed
 
@@ -66,10 +73,10 @@ See the [Contributing Guide](contributing.md) for details.
   matching PHP Markdown Extra: an indented definition nested in another
   footnote's content now remains as text in the parent footnote instead of
   being silently dropped and leaving references pointing at a missing
-  `#fn:` anchor (#1681). When the `footnotes` extension is enabled, link
+  `#fn:` anchor. When the `footnotes` extension is enabled, link
   reference definitions can no longer use an identifier starting with `^`,
   which is footnote definition syntax; without the extension the core
-  behavior is unchanged.
+  behavior is unchanged (#1681).
 * The `fenced_code` extension no longer raises `TypeError` for boolean options (e.g.
   `linenums=true`) set with `attr_list` when `codehilite` is not enabled. The values
   are now serialized like any other attribute (#1713).
