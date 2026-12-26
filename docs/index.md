@@ -125,6 +125,12 @@ are summarized below:
     `<git+ssh://example.org/repo>`. URI forms without `://`, such as
     `<urn:foo>`, continue to be treated as raw HTML.
 
+* __Code Spans in Reference Links__
+
+    When a code span appears in a reference label, the backticks are part of
+    the label. For example, `` [run `test`] `` and `[run test]` can refer to
+    different URLs.
+
 Support
 -------
 

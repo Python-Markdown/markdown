@@ -28,6 +28,8 @@ See the [Contributing Guide](contributing.md) for details.
   older definitions of the same abbreviation on the next reset (#1763).
 * Fix quadratic rendering time for many links or images whose parentheses do not
   close, or whose target contains a quote which does not close (#798).
+* Match code spans in link and image reference labels using their original
+  text and backticks (#495).
 
 ## [3.11.5] - 2026-12-24
 
