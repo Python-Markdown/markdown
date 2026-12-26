@@ -18,6 +18,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
+* Loading a new glossary with `AbbrExtension.load_glossary` now replaces
+  older definitions of the same abbreviation on the next reset (#1763).
 * Fix quadratic rendering time for many links or images whose parentheses do not
   close, or whose target contains a quote which does not close (#798).
 
