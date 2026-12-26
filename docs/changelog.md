@@ -16,6 +16,10 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `admonition` extension now checks for `admonition` as a distinct class
+  name instead of matching any class containing `admonition`, so an indented
+  block after a `div` such as `<div class="not-admonition">` is no longer
+  absorbed into that `div` (#1765).
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
 * The `md_in_html` extension stops parsing Markdown in elements nested close
