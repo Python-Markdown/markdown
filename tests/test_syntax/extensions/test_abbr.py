@@ -191,6 +191,10 @@ class TestAbbr(TestCase):
         md = Markdown(extensions=[extension])
         extension.load_glossary({'API': 'Updated'})
         self.assertEqual(
+            md.convert('API CSS'),
+            '<p><abbr title="Original">API</abbr> <abbr title="Style sheets">CSS</abbr></p>'
+        )
+        self.assertEqual(
             md.reset().convert('API CSS'),
             '<p><abbr title="Updated">API</abbr> <abbr title="Style sheets">CSS</abbr></p>'
         )
