@@ -12,19 +12,12 @@ and this project adheres to the
 [Python Version Specification](https://packaging.python.org/en/latest/specifications/version-specifiers/).
 See the [Contributing Guide](contributing.md) for details.
 
-## [Unreleased]
+## Unreleased
 
 ### Fixed
 
-* Fix quadratic rendering time for deeply nested square brackets which are all
-  closed, a regression in 3.11.5 (#1764).
 * The `md_in_html` extension stops parsing Markdown in elements nested close
   to the recursion limit, instead of raising a `RecursionError` (#1758).
-
-## [3.11.5] - 2026-12-24
-
-### Fixed
-
 * The `smarty` extension now closes a quote which stands alone after an inline
   element at the end of a block or line, as in `"*text*"` or `"[text](url)"`.
   It was rendered as a second opening quote (#1757).
@@ -73,10 +66,10 @@ See the [Contributing Guide](contributing.md) for details.
   matching PHP Markdown Extra: an indented definition nested in another
   footnote's content now remains as text in the parent footnote instead of
   being silently dropped and leaving references pointing at a missing
-  `#fn:` anchor. When the `footnotes` extension is enabled, link
+  `#fn:` anchor (#1681). When the `footnotes` extension is enabled, link
   reference definitions can no longer use an identifier starting with `^`,
   which is footnote definition syntax; without the extension the core
-  behavior is unchanged (#1681).
+  behavior is unchanged.
 * The `fenced_code` extension no longer raises `TypeError` for boolean options (e.g.
   `linenums=true`) set with `attr_list` when `codehilite` is not enabled. The values
   are now serialized like any other attribute (#1713).
