@@ -20,6 +20,10 @@ See the [Contributing Guide](contributing.md) for details.
   closed, a regression in 3.11.5 (#1764).
 * The `md_in_html` extension stops parsing Markdown in elements nested close
   to the recursion limit, instead of raising a `RecursionError` (#1758).
+* Loading a new glossary with `AbbrExtension.load_glossary` now replaces
+  older definitions of the same abbreviation on the next reset (#1763).
+* Fix quadratic rendering time for many links or images whose parentheses do not
+  close, or whose target contains a quote which does not close (#798).
 
 ## [3.11.5] - 2026-12-24
 
