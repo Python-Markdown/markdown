@@ -18,6 +18,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
+* Match code spans in link and image reference labels using their original
+  text and backticks (#495).
 
 ## [3.11.5] - 2026-12-24
 

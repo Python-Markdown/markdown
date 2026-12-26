@@ -72,6 +72,7 @@ def build_inlinepatterns(md: Markdown, **kwargs: Any) -> util.Registry[InlinePro
     """
     inlinePatterns = util.Registry()
     inlinePatterns.register(BacktickInlineProcessor(BACKTICK_RE), 'backtick', 190)
+    inlinePatterns['backtick'].md = md
     inlinePatterns.register(EscapeInlineProcessor(ESCAPE_RE, md), 'escape', 180)
     inlinePatterns.register(ReferenceInlineProcessor(REFERENCE_RE, md), 'reference', 170)
     inlinePatterns.register(LinkInlineProcessor(LINK_RE, md), 'link', 160)
@@ -404,6 +405,12 @@ class SubstituteTagInlineProcessor(SimpleTagInlineProcessor):
         return etree.Element(self.tag), m.start(0), m.end(0)
 
 
+class _CodeSpan(util.AtomicString):
+    """The escaped text of a code span and its source for matching reference labels."""
+    __slots__ = ('source',)
+    source: str
+
+
 class BacktickInlineProcessor(InlineProcessor):
     """ Return a `<code>` element containing the escaped matching text. """
 
@@ -463,8 +470,15 @@ class BacktickInlineProcessor(InlineProcessor):
         start, end = self.find_code_spans(begin, data)
         if end is not None:
             el = etree.Element(self.tag)
-            el.text = util.AtomicString(util.code_escape(data[start:end].strip()))
-            return el, begin, end + (start - begin)
+            stop = end + (start - begin)
+            text = util.code_escape(data[start:end].strip())
+            if self.md and self.md.references:
+                code = _CodeSpan(text)
+                code.source = data[begin:stop]
+                el.text = code
+            else:
+                el.text = util.AtomicString(text)
+            return el, begin, stop
         # Skip over backtick group as we could find no match
         return None, begin, start
 
@@ -1415,12 +1429,29 @@ class ReferenceInlineProcessor(LinkInlineProcessor):
 
         # Clean up line breaks in id
         id = self.NEWLINE_CLEANUP_RE.sub(' ', id)
+        if util.INLINE_PLACEHOLDER_PREFIX in id and self.md.references:
+            inline = self.md.treeprocessors['inline'] if 'inline' in self.md.treeprocessors else None
+            stash = getattr(inline, 'stashed_nodes', {})
+
+            def code_source(match: re.Match[str]) -> str:
+                node = stash.get(match.group(1))
+                if isinstance(node, etree.Element) and isinstance(node.text, _CodeSpan):
+                    return node.text.source
+                return match.group()
+
+            id = util.INLINE_PLACEHOLDER_RE.sub(code_source, id).lower()
+
         if id not in self.md.references:  # ignore undefined refs
             return None, m.start(0), end
 
         href, title = self.md.references[id]
 
         return self.makeTag(href, title, text), m.start(0), end
+
+    @staticmethod
+    def _lower_id(label: str) -> str:
+        # Case can depend on adjacent characters. Defer it until code spans have been restored.
+        return label if util.INLINE_PLACEHOLDER_PREFIX in label else label.lower()
 
     def evalId(self, data: str, index: int, text: str) -> tuple[str | None, int, bool]:
         """
@@ -1431,12 +1462,7 @@ class ReferenceInlineProcessor(LinkInlineProcessor):
         m = self.RE_LINK.match(data, pos=index)
         if not m:
             return None, index, False
-        else:
-            id = m.group(1).lower()
-            end = m.end(0)
-            if not id:
-                id = text.lower()
-        return id, end, True
+        return self._lower_id(m.group(1) or text), m.end(0), True
 
     def makeTag(self, href: str, title: str, text: str) -> etree.Element:
         """ Return an `a` [`Element`][xml.etree.ElementTree.Element]. """
@@ -1455,7 +1481,7 @@ class ShortReferenceInlineProcessor(ReferenceInlineProcessor):
     def evalId(self, data: str, index: int, text: str) -> tuple[str, int, bool]:
         """Evaluate the id of `[ref]`.  """
 
-        return text.lower(), index, True
+        return self._lower_id(text), index, True
 
 
 class ImageReferenceInlineProcessor(ReferenceInlineProcessor):
@@ -1475,7 +1501,7 @@ class ShortImageReferenceInlineProcessor(ImageReferenceInlineProcessor):
     def evalId(self, data: str, index: int, text: str) -> tuple[str, int, bool]:
         """Evaluate the id of `[ref]`.  """
 
-        return text.lower(), index, True
+        return self._lower_id(text), index, True
 
 
 class AutolinkInlineProcessor(InlineProcessor):

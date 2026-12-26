@@ -159,6 +159,18 @@ class TestAdvancedImages(TestCase):
             """<p><img alt="Image" src="http://humane man.jpg" /></p>"""
         )
 
+    def test_image_ref_with_code(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                ![A `diagram`][]
+
+                [A `diagram`]: ./image.jpg
+                """
+            ),
+            '<p><img alt="A diagram" src="./image.jpg" /></p>'
+        )
+
     def test_short_ref(self):
         self.assertMarkdownRenders(
             self.dedent(
