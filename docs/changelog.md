@@ -18,6 +18,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
+* Fix quadratic rendering time for many links or images whose parentheses do not
+  close, or whose target contains a quote which does not close (#798).
 
 ## [3.11.5] - 2026-12-24
 
