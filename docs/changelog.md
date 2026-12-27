@@ -28,6 +28,8 @@ See the [Contributing Guide](contributing.md) for details.
   older definitions of the same abbreviation on the next reset (#1763).
 * Fix quadratic rendering time for many links or images whose parentheses do not
   close, or whose target contains a quote which does not close (#798).
+* Fix quadratic rendering time for many links or images inside or after square
+  brackets which are nested or do not close (#798).
 
 ## [3.11.5] - 2026-12-24
 
