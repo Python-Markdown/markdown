@@ -19,9 +19,82 @@ Copyright 2004 Manfred Stienstra (the original version)
 License: BSD (see LICENSE.md for details).
 """
 
+import xml.etree.ElementTree as etree
+
 from markdown import Markdown
 from markdown.extensions.footnotes import FootnoteExtension
 from markdown.test_tools import TestCase
+
+
+class TestFootnotePlacement(TestCase):
+
+    default_kwargs = {'extensions': ['footnotes']}
+    reference = '<p>End<sup id="fnref:a"><a class="footnote-ref" href="#fn:a">1</a></sup></p>'
+    footnotes = (
+        '<div class="footnote">\n'
+        '<hr />\n'
+        '<ol>\n'
+        '<li id="fn:a">\n'
+        '<p>Note&#160;<a class="footnote-backref" href="#fnref:a"'
+        ' title="Jump back to footnote 1 in the text">&#8617;</a></p>\n'
+        '</li>\n'
+        '</ol>\n'
+        '</div>'
+    )
+
+    def test_marker_in_code(self):
+        for source, expected in [
+            ('    ///Footnotes Go Here///', '<pre><code>///Footnotes Go Here///\n</code></pre>'),
+            ('    first\n    # ///Footnotes Go Here///\n    last',
+             '<pre><code>first\n# ///Footnotes Go Here///\nlast\n</code></pre>'),
+            ('>     ///Footnotes Go Here///',
+             '<blockquote>\n<pre><code>///Footnotes Go Here///\n</code></pre>\n</blockquote>'),
+            ('Use `///Footnotes Go Here///` here.', '<p>Use <code>///Footnotes Go Here///</code> here.</p>'),
+            ('``a ` ///Footnotes Go Here///``', '<p><code>a ` ///Footnotes Go Here///</code></p>'),
+        ]:
+            with self.subTest(source=source):
+                self.assertMarkdownRenders(
+                    source + '\n\nEnd[^a]\n\n[^a]: Note',
+                    expected + '\n' + self.reference + '\n' + self.footnotes
+                )
+
+    def test_custom_marker_after_code(self):
+        self.assertMarkdownRenders(
+            '    # [notes]\n\nUse `[notes]`.\n\n[notes]\n\nEnd[^a]\n\n[^a]: Note',
+            '<pre><code># [notes]\n</code></pre>\n<p>Use <code>[notes]</code>.</p>\n'
+            + self.footnotes + '\n' + self.reference,
+            extension_configs={'footnotes': {'PLACE_MARKER': '[notes]'}}
+        )
+
+    def test_marker_outside_code(self):
+        self.assertMarkdownRenders(
+            '> ///Footnotes Go Here///\n\nEnd[^a]\n\n[^a]: Note',
+            '<blockquote>\n' + self.footnotes + '\n</blockquote>\n' + self.reference
+        )
+
+    def test_marker_in_plain_text_with_backticks(self):
+        for source in ('`example` ///Footnotes Go Here///', 'unmatched ` ///Footnotes Go Here///'):
+            with self.subTest(source=source):
+                self.assertMarkdownRenders(
+                    source + '\n\nEnd[^a]\n\n[^a]: Note',
+                    self.footnotes + '\n' + self.reference
+                )
+
+    def test_no_marker(self):
+        self.assertMarkdownRenders(
+            'End[^a]\n\n[^a]: Note',
+            self.reference + '\n' + self.footnotes
+        )
+
+    def test_marker_in_tail_after_code(self):
+        extension = FootnoteExtension(PLACE_MARKER='[notes]')
+        for tag in ('pre', 'code'):
+            with self.subTest(tag=tag):
+                root = etree.fromstring(f'<div><{tag}>[notes]<span>[notes]</span></{tag}>[notes]</div>')
+                self.assertEqual(extension.findFootnotesPlaceholder(root), (root[0], root, False))
+                root[0].tail = None
+                root[0].text = None
+                self.assertIsNone(extension.findFootnotesPlaceholder(root))
 
 
 class TestFootnotes(TestCase):
