@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 from markdown.treeprocessors import Treeprocessor, isString
 from markdown.extensions import Extension
-from markdown.extensions.attr_list import sanitize_name
+from markdown.extensions.attr_list import expand_stashed_html, sanitize_name
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -66,7 +66,8 @@ class LegacyAttrs(Treeprocessor):
             start = part.find('{@')
             m = ATTR_RE.match(part, start) if start != -1 else None
             if m:
-                el.set(sanitize_name(m.group(1)), m.group(2).replace('\n', ' '))
+                value = expand_stashed_html(m.group(2), self.md)
+                el.set(sanitize_name(m.group(1)), value.replace('\n', ' '))
                 part = part[:start]
             parts[i] = part
         return ''.join(parts)

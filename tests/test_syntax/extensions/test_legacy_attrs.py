@@ -74,6 +74,15 @@ class TestLegacyAtrributes(TestCase):
             extensions=['legacy_attrs']
         )
 
+    def testLegacyAttrsRawHtmlInValue(self):
+        # As in `attr_list`, raw HTML in a value is restored after the value is
+        # escaped, so it could close the attribute and add others of its own.
+        self.assertMarkdownRenders(
+            'text {@title=<i a="" onmouseover="alert(1)" b="">} more',
+            '<p title="&lt;i a=&quot;&quot; onmouseover=&quot;alert(1)&quot; b=&quot;&quot;&gt;">text  more</p>',
+            extensions=['legacy_attrs']
+        )
+
     def testLegacyAttrsManyUnclosed(self):
         # Each `{@` with no closing `}` used to be rescanned to the end of the text for every `=`.
         text = '{@a=' * 2000

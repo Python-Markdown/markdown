@@ -30,6 +30,11 @@ See the [Contributing Guide](contributing.md) for details.
   close, or whose target contains a quote which does not close (#798).
 * Fix quadratic rendering time for many links or images inside or after square
   brackets which are nested or do not close (#798).
+* The `attr_list` and `legacy_attrs` extensions now escape raw HTML in an
+  attribute value, as the value of every other attribute already was. Raw HTML is
+  held out of the document while it is parsed and put back after the document is
+  serialized, so `# Heading {: title="<i a="" onmouseover="alert(1)" b="">" }`
+  gave the heading an `onmouseover` attribute of its own.
 
 ## [3.11.5] - 2026-12-24
 
