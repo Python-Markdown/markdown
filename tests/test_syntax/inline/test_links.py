@@ -19,6 +19,7 @@ Copyright 2004 Manfred Stienstra (the original version)
 License: BSD (see LICENSE.md for details).
 """
 
+from markdown import Markdown
 from markdown.test_tools import TestCase
 
 
@@ -210,6 +211,26 @@ class TestInlineLinks(TestCase):
             '[a](b"c)' * 5000,
             '<p>' + '<a href="b&quot;c">a</a>' * 5000 + '</p>'
         )
+
+    def test_many_links_after_unclosed_square_brackets(self):
+        # The rest of the text is not scanned again after a link is replaced.
+        self.assertMarkdownRenders(
+            '[ [a](b) ' * 5000,
+            '<p>' + '[ <a href="b">a</a> ' * 5000 + '</p>'
+        )
+
+    def test_many_links_in_nested_square_brackets(self):
+        # The nested brackets are not scanned again after a link is replaced.
+        self.assertMarkdownRenders(
+            '[ [a](b) ' * 5000 + ']' * 5000,
+            '<p>' + '[ <a href="b">a</a> ' * 5000 + ']' * 5000 + '</p>'
+        )
+
+    def test_square_brackets_after_similar_text(self):
+        # What is known about one text must not be used for a bracket it did not have.
+        md = Markdown()
+        self.assertEqual(md.convert('[[ xa](b)'), '<p>[<a href="b"> xa</a></p>')
+        self.assertEqual(md.reset().convert('[a](b)'), '<p><a href="b">a</a></p>')
 
     def test_many_links(self):
         # Each link used to index the brackets in the rest of the text again.

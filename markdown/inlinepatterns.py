@@ -1181,11 +1181,16 @@ class LinkInlineProcessor(InlineProcessor):
 
     def __init__(self, pattern: str, md: Markdown | None = None):
         super().__init__(pattern, md)
-        # The text `getText` last saw, the closing brackets found in it so far, and the
-        # index from which any bracket missing from those is known not to close.
-        self._bracket_data: str | None = None
-        self._bracket_start: int = 0
+        # The text which `getText` last saw.
+        self._bracket_data: str = ''
+        # The length of the part at the end of that text which the values below describe.
+        self._bracket_length: int = -1
+        # The closing bracket for each opening one found so far, both as distances from the
+        # end of the text. Those stay the same when an earlier match is replaced.
         self._bracket_ends: dict[int, int] = {}
+        # The length of the part at the end of the text which was scanned completely, so
+        # that any bracket there which is missing from `_bracket_ends` does not close.
+        self._bracket_scanned: int = -1
         # The text which `getLink` last scanned to the end of.
         self._link_data: str | None = None
         # The length of the scanned part, which is always at the end of that text.
@@ -1397,41 +1402,44 @@ class LinkInlineProcessor(InlineProcessor):
         """
         # Scanning from every `[` is quadratic when the brackets are nested or do not
         # close, so remember the closing brackets which each scan passes. Only scan as
-        # far as the closing bracket, as `data` is rebuilt after each match and
-        # indexing all of it every time is quadratic in the number of links.
-        if self._bracket_data is not data:
+        # far as the closing bracket, as most links need no more than that.
+        length = len(data) - index
+        if self._bracket_data is not data or length > self._bracket_length:
+            # What is known still applies if only the text before this `[` has changed.
+            if length > self._bracket_length or not self._bracket_data.endswith(data[max(0, index - 1):]):
+                self._bracket_ends = {}
+                self._bracket_scanned = -1
             self._bracket_data = data
-            self._bracket_start = len(data) + 1
-            self._bracket_ends = {}
-        if index not in self._bracket_ends and index < self._bracket_start:
+            self._bracket_length = length
+        if length not in self._bracket_ends and length > self._bracket_scanned:
             ends = self._findBracketEnds(data, index)
             self._bracket_ends.update(ends)
-            if index not in ends:
-                # Everything from `index` to the end of `data` has been scanned.
-                self._bracket_start = index
-        end = self._bracket_ends.get(index)
-        if end is None:
+            if length not in ends:
+                self._bracket_scanned = length
+        if length not in self._bracket_ends:
             return data[index:], len(data), False
+        end = len(data) - self._bracket_ends[length]
         return data[index:end - 1], end, True
 
     @classmethod
     def _findBracketEnds(cls, data: str, index: int) -> dict[int, int]:
-        """
-        Scan from `index` to the `]` which closes the bracket before it, or to the end
-        of `data` if that bracket never closes.
+        """Find the closing brackets from `index` to the one which closes the bracket before it.
 
-        Return a mapping from the index after each `[` whose closing bracket was found,
-        including `index` itself, to the index just past the `]` which closes it.
+        If that bracket never closes, `data` is scanned to the end.
 
+        Return a mapping from the position after each `[` whose closing bracket was found,
+        including `index` itself, to the position after the `]` which closes it. The
+        positions are distances from the end of `data`.
         """
+        length = len(data)
         ends: dict[int, int] = {}
-        # The indexes still waiting for a closing bracket, innermost last.
-        open_ends = [index]
+        # The positions still waiting for a closing bracket, innermost last.
+        open_ends = [length - index]
         for m in cls.RE_BRACKETS.finditer(data, index):
             if m.group() == '[':
-                open_ends.append(m.end())
+                open_ends.append(length - m.end())
             else:
-                ends[open_ends.pop()] = m.end()
+                ends[open_ends.pop()] = length - m.end()
                 if not open_ends:
                     break
         return ends
