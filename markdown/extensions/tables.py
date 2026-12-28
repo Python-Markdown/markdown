@@ -68,9 +68,20 @@ class TableProcessor(BlockProcessor):
             row = self._split_row(header0)
             row0_len = len(row)
             is_table = row0_len > 1
-
             # Each row in a single column table needs at least one pipe.
-            if not is_table and row0_len == 1 and self.border:
+            single_column = not is_table and row0_len == 1 and bool(self.border)
+
+            if is_table or single_column:
+                row = self._split_row(rows[1])
+                is_table = (len(row) == row0_len) and set(''.join(row)) <= set('|:- ')
+                if is_table:
+                    self.separator = row
+
+            # Checking the other rows of a single column table scans the whole block,
+            # so only do it once the separator row has confirmed the first two. A block
+            # which another processor splits one line at a time is tested again for
+            # every line, and each of those tests would scan what is left of it.
+            if is_table and single_column:
                 for row in block.split('\n')[1:]:
                     row = row.strip(' ')
                     is_table = row.startswith('|')
@@ -78,12 +89,6 @@ class TableProcessor(BlockProcessor):
                         is_table = self.RE_END_BORDER.search(row) is not None
                     if not is_table:
                         break
-
-            if is_table:
-                row = self._split_row(rows[1])
-                is_table = (len(row) == row0_len) and set(''.join(row)) <= set('|:- ')
-                if is_table:
-                    self.separator = row
 
         return is_table
 
