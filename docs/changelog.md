@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `meta` extension only treats `---` or `...` as a delimiter when nothing
+  or white space follows it. A first line such as `-----` or `...and then` is no
+  longer removed from the document (#XXXX).
 * The `admonition` extension now checks for `admonition` as a distinct class
   name instead of matching any class containing `admonition`, so an indented
   block after a `div` such as `<div class="not-admonition">` is no longer
