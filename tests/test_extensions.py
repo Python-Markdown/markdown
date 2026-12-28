@@ -140,6 +140,21 @@ The body. This is paragraph one.'''
         self.assertEqual(self.md.convert(text), '')
         self.assertEqual(self.md.Meta, {'title': ['No newline']})
 
+    def testLongDashesAreNotBeginDelimiter(self):
+        """ Test that a first line of more than three dashes is kept. """
+
+        self.assertEqual(self.md.convert('-----\n\nThe body.'), '<hr />\n<p>The body.</p>')
+        self.assertEqual(self.md.Meta, {})
+
+    def testTextAfterDotsIsNotEndDelimiter(self):
+        """ Test that a line of text which starts with three dots is kept. """
+
+        self.assertEqual(
+            self.md.convert('...and then it rained.\n\nThe body.'),
+            '<p>...and then it rained.</p>\n<p>The body.</p>'
+        )
+        self.assertEqual(self.md.Meta, {})
+
     def testManyMetaDataLines(self):
         """ Test a header of many meta-data lines. """
 
