@@ -16,6 +16,11 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Fix quadratic rendering time in the `tables` extension for a block whose lines
+  all end with a pipe, such as a run of ATX headings. Deciding whether the block
+  is a single column table scanned every line of it, and a block which another
+  processor splits one line at a time is tested again for each of those lines
+  (#1771).
 * The `admonition` extension now checks for `admonition` as a distinct class
   name instead of matching any class containing `admonition`, so an indented
   block after a `div` such as `<div class="not-admonition">` is no longer

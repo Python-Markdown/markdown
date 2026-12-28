@@ -855,6 +855,18 @@ Content Cell  |  
             extensions=['tables']
         )
 
+    def test_many_lines_in_one_block_with_border(self):
+        """
+        A single column table needs a pipe in every row, but that check should
+        only run once the separator row has confirmed the first two rows.
+        """
+        count = 5000
+        self.assertMarkdownRenders(
+            '# Header |\n' * count,
+            '<h1>Header |</h1>\n' * (count - 1) + '<h1>Header |</h1>',
+            extensions=['tables']
+        )
+
     def test_table_after_header_in_same_block(self):
         self.assertMarkdownRenders(
             self.dedent(
