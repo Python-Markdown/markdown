@@ -369,7 +369,7 @@ class InlineProcessor(Treeprocessor):
         # to ensure we don't have the user accidentally change it on us.
         tree_parents = [] if ancestors is None else ancestors[:]
 
-        self.parent_map = {c: p for p in tree.iter() for c in p}
+        self.parent_map = {c: p for p in util._iter_elements(tree) for c in p}
         stack = [(tree, tree_parents)]
         self.__build_ancestors(tree, tree_parents)
 
@@ -449,14 +449,14 @@ class PrettifyTreeprocessor(Treeprocessor):
         self._prettifyETree(root)
         # Do `<br />`'s separately as they are often in the middle of
         # inline content and missed by `_prettifyETree`.
-        brs = root.iter('br')
+        brs = util._iter_elements(root, 'br')
         for br in brs:
             if not br.tail or not br.tail.strip():
                 br.tail = '\n'
             else:
                 br.tail = '\n%s' % br.tail
         # Clean up extra empty lines at end of code blocks.
-        pres = root.iter('pre')
+        pres = util._iter_elements(root, 'pre')
         for pre in pres:
             if len(pre) and pre[0].tag == 'code':
                 code = pre[0]
@@ -478,7 +478,7 @@ class UnescapeTreeprocessor(Treeprocessor):
 
     def run(self, root: etree.Element) -> None:
         """ Loop over all elements and unescape all text. """
-        for elem in root.iter():
+        for elem in util._iter_elements(root):
             # Unescape text content
             if elem.text and not elem.tag == 'code':
                 elem.text = self.unescape(elem.text)

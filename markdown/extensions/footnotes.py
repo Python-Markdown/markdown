@@ -432,7 +432,7 @@ class FootnotePostTreeprocessor(Treeprocessor):
 
     def add_duplicates(self, li: etree.Element, duplicates: int) -> None:
         """ Adjust current `li` and add the duplicates: `fnref2`, `fnref3`, etc. """
-        for link in li.iter('a'):
+        for link in util._iter_elements(li, 'a'):
             # Find the link that needs to be duplicated.
             if link.attrib.get('class', '') == 'footnote-backref':
                 ref, rest = link.attrib['href'].split(self.footnotes.get_separator(), 1)
@@ -468,11 +468,11 @@ class FootnotePostTreeprocessor(Treeprocessor):
     def run(self, root: etree.Element) -> None:
         """ Crawl the footnote div and add missing duplicate footnotes. """
         self.offset = 0
-        for div in root.iter('div'):
+        for div in util._iter_elements(root, 'div'):
             if div.attrib.get('class', '') == 'footnote':
                 # Footnotes should be under the first ordered list under
                 # the footnote div.  So once we find it, quit.
-                for ol in div.iter('ol'):
+                for ol in util._iter_elements(div, 'ol'):
                     self.handle_duplicates(ol)
                     break
 
@@ -510,7 +510,7 @@ class FootnoteReorderingProcessor(Treeprocessor):
         if not self.footnotes.footnotes:
             return
         if self.footnotes.footnote_order != list(self.footnotes.footnotes.keys()):
-            for div in root.iter('div'):
+            for div in util._iter_elements(root, 'div'):
                 if div.attrib.get('class', '') == 'footnote':
                     self.reorder_footnotes(div)
                     break

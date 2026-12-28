@@ -214,7 +214,8 @@ class HTMLExtractorExtra(HTMLExtractor):
                                 # Additionally, we don't need to append to our list for further
                                 # processing.
                                 child.attrib.pop('markdown')
-                                [c.attrib.pop('markdown', None) for c in child.iter()]
+                                for c in util._iter_elements(child):
+                                    c.attrib.pop('markdown', None)
                                 current.text = f'{text}{self.md.htmlStash.store(child)}{tail}'
                         # Target the child elements that have been expanded.
                         current = last.pop(0) if last else None
