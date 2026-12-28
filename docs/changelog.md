@@ -16,10 +16,22 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `admonition` extension now checks for `admonition` as a distinct class
+  name instead of matching any class containing `admonition`, so an indented
+  block after a `div` such as `<div class="not-admonition">` is no longer
+  absorbed into that `div` (#1765).
 * Footnotes now follow the order of their references when `UNIQUE_IDS` is
   enabled and `USE_DEFINITION_ORDER` is disabled (#1762).
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
+* The `md_in_html` extension stops parsing Markdown in elements nested close
+  to the recursion limit, instead of raising a `RecursionError` (#1758).
+* Loading a new glossary with `AbbrExtension.load_glossary` now replaces
+  older definitions of the same abbreviation on the next reset (#1763).
+* Fix quadratic rendering time for many links or images whose parentheses do not
+  close, or whose target contains a quote which does not close (#798).
+* Fix quadratic rendering time for many links or images inside or after square
+  brackets which are nested or do not close (#798).
 
 ## [3.11.5] - 2026-12-24
 

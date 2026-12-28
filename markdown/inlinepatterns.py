@@ -1177,14 +1177,27 @@ class LinkInlineProcessor(InlineProcessor):
     RE_LINK = re.compile(r'''\(\s*(?:(<[^<>]*>)\s*(?:('[^']*'|"[^"]*")\s*)?\))?''', re.DOTALL | re.UNICODE)
     RE_TITLE_CLEAN = re.compile(r'\s')
     RE_BRACKETS = re.compile(r'[\[\]]')
+    RE_PARENTHESES_QUOTES = re.compile(r'[()\'"]')
 
     def __init__(self, pattern: str, md: Markdown | None = None):
         super().__init__(pattern, md)
-        # The text `getText` last saw, the closing brackets found in it so far, and the
-        # index from which any bracket missing from those is known not to close.
-        self._bracket_data: str | None = None
-        self._bracket_start: int = 0
+        # The text which `getText` last saw.
+        self._bracket_data: str = ''
+        # The length of the part at the end of that text which the values below describe.
+        self._bracket_length: int = -1
+        # The closing bracket for each opening one found so far, both as distances from the
+        # end of the text. Those stay the same when an earlier match is replaced.
         self._bracket_ends: dict[int, int] = {}
+        # The length of the part at the end of the text which was scanned completely, so
+        # that any bracket there which is missing from `_bracket_ends` does not close.
+        self._bracket_scanned: int = -1
+        # The text which `getLink` last scanned to the end of.
+        self._link_data: str | None = None
+        # The length of the scanned part, which is always at the end of that text.
+        self._link_scanned: int = 0
+        # Each `(` in the scanned part which does not start a link, as a distance from the
+        # end of the text. That distance stays the same when an earlier match is replaced.
+        self._link_unclosed: set[int] = set()
 
     def handleMatch(self, m: re.Match[str], data: str) -> tuple[etree.Element | None, int | None, int | None]:
         """ Return an `a` [`Element`][xml.etree.ElementTree.Element] or `(None, None, None)`. """
@@ -1223,6 +1236,13 @@ class LinkInlineProcessor(InlineProcessor):
             index = m.end(0)
             handled = True
         elif m:
+            # Scanning to the end of the text from every `(` is quadratic, so once that
+            # has happened use what is known about the rest of the text.
+            link_index = index
+            scanned = self._isLinkScanned(data, link_index)
+            if scanned and len(data) - link_index in self._link_unclosed:
+                return '', None, len(data), False
+
             # Track bracket nesting and index in string
             bracket_count = 1
             backtrack_count = 1
@@ -1302,8 +1322,16 @@ class LinkInlineProcessor(InlineProcessor):
                         href = data[start_index:index - 1]
                     break
 
+                # No title closes in the part already scanned, so use the backup.
+                if scanned and backtrack_count == 0:
+                    break
+
                 if c != ' ':
                     last = c
+            else:
+                self._link_data = data
+                self._link_scanned = len(data) - link_index
+                self._link_unclosed = self._findUnclosedLinks(data, link_index)
 
             # We have a scenario: `[test](link"notitle)`
             # When we enter a string, we stop tracking bracket resolution in the main counter,
@@ -1323,6 +1351,50 @@ class LinkInlineProcessor(InlineProcessor):
 
         return href, title, index, handled
 
+    def _isLinkScanned(self, data: str, index: int) -> bool:
+        """Return whether `getLink` has already scanned `data` from `index` to the end."""
+        length = len(data) - index
+        if self._link_data is None or length > self._link_scanned:
+            return False
+        if self._link_data is not data:
+            if not self._link_data.endswith(data[index:]):
+                return False
+            self._link_data = data
+            self._link_scanned = length
+        return True
+
+    @classmethod
+    def _findUnclosedLinks(cls, data: str, index: int) -> set[int]:
+        """Return the position of each `(` from `index` on for which `getLink` finds no end.
+
+        The positions are distances from the end of `data`.
+
+        This must only be used when a scan from `index` has reached the end of `data`.
+        No title closes after `index` then, so a `(` which is still open at the next
+        quote can only be closed by counting the parentheses after that quote.
+        """
+        # The `(` still open at each quote, and the number of parentheses before it.
+        groups: list[tuple[list[int], int]] = []
+        opened: list[int] = []
+        count = 0
+        for m in cls.RE_PARENTHESES_QUOTES.finditer(data, index):
+            c = m.group()
+            if c == '(':
+                opened.append(len(data) - m.start())
+                count += 1
+            elif c == ')':
+                if opened:
+                    opened.pop()
+                count += 1
+            elif opened:
+                groups.append((opened, count))
+                opened = []
+        unclosed = set(opened)
+        for opened, before in groups:
+            # The innermost `(` needs one more parenthesis, the next one two, and so on.
+            unclosed.update(opened[:max(0, len(opened) - (count - before))])
+        return unclosed
+
     def getText(self, data: str, index: int) -> tuple[str, int, bool]:
         """Parse the content between `[]` of the start of an image or link
         resolving nested square brackets.
@@ -1330,41 +1402,44 @@ class LinkInlineProcessor(InlineProcessor):
         """
         # Scanning from every `[` is quadratic when the brackets are nested or do not
         # close, so remember the closing brackets which each scan passes. Only scan as
-        # far as the closing bracket, as `data` is rebuilt after each match and
-        # indexing all of it every time is quadratic in the number of links.
-        if self._bracket_data is not data:
+        # far as the closing bracket, as most links need no more than that.
+        length = len(data) - index
+        if self._bracket_data is not data or length > self._bracket_length:
+            # What is known still applies if only the text before this `[` has changed.
+            if length > self._bracket_length or not self._bracket_data.endswith(data[max(0, index - 1):]):
+                self._bracket_ends = {}
+                self._bracket_scanned = -1
             self._bracket_data = data
-            self._bracket_start = len(data) + 1
-            self._bracket_ends = {}
-        if index not in self._bracket_ends and index < self._bracket_start:
+            self._bracket_length = length
+        if length not in self._bracket_ends and length > self._bracket_scanned:
             ends = self._findBracketEnds(data, index)
             self._bracket_ends.update(ends)
-            if index not in ends:
-                # Everything from `index` to the end of `data` has been scanned.
-                self._bracket_start = index
-        end = self._bracket_ends.get(index)
-        if end is None:
+            if length not in ends:
+                self._bracket_scanned = length
+        if length not in self._bracket_ends:
             return data[index:], len(data), False
+        end = len(data) - self._bracket_ends[length]
         return data[index:end - 1], end, True
 
     @classmethod
     def _findBracketEnds(cls, data: str, index: int) -> dict[int, int]:
-        """
-        Scan from `index` to the `]` which closes the bracket before it, or to the end
-        of `data` if that bracket never closes.
+        """Find the closing brackets from `index` to the one which closes the bracket before it.
 
-        Return a mapping from the index after each `[` whose closing bracket was found,
-        including `index` itself, to the index just past the `]` which closes it.
+        If that bracket never closes, `data` is scanned to the end.
 
+        Return a mapping from the position after each `[` whose closing bracket was found,
+        including `index` itself, to the position after the `]` which closes it. The
+        positions are distances from the end of `data`.
         """
+        length = len(data)
         ends: dict[int, int] = {}
-        # The indexes still waiting for a closing bracket, innermost last.
-        open_ends = [index]
+        # The positions still waiting for a closing bracket, innermost last.
+        open_ends = [length - index]
         for m in cls.RE_BRACKETS.finditer(data, index):
             if m.group() == '[':
-                open_ends.append(m.end())
+                open_ends.append(length - m.end())
             else:
-                ends[open_ends.pop()] = m.end()
+                ends[open_ends.pop()] = length - m.end()
                 if not open_ends:
                     break
         return ends

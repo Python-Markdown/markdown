@@ -21,10 +21,24 @@ License: BSD (see LICENSE.md for details).
 """
 
 from unittest import TestSuite
-from markdown.test_tools import TestCase
+from markdown.test_tools import TestCase, recursionlimit
 from ..blocks.test_html_blocks import TestHTMLBlocks
 from markdown import Markdown
 from xml.etree.ElementTree import Element
+
+
+class TestMdInHtmlNestingLimit(TestCase):
+    """ Deeply nested `markdown="1"` elements must not raise `RecursionError`. """
+
+    def test_nesting_stops_short_of_the_recursion_limit(self):
+        # Eighty levels of nesting is more than the limit below allows to parse.
+        source = '<div markdown="1">\n' * 80 + 'x\n' + '</div>\n' * 80
+        with recursionlimit(200):
+            output = Markdown(extensions=['md_in_html']).convert(source)
+        self.assertEqual(output.count('<div'), 80)
+        # The elements past the limit are left unparsed, keeping their `markdown` attribute.
+        self.assertIn('markdown="block"', output)
+        self.assertIn('x', output)
 
 
 class TestMarkdownInHTMLPostProcessor(TestCase):
@@ -1590,7 +1604,7 @@ class TestMdInHTML(TestCase):
 def load_tests(loader, tests, pattern):
     """ Ensure `TestHTMLBlocks` doesn't get run twice by excluding it here. """
     suite = TestSuite()
-    for test_class in [TestDefaultwMdInHTML, TestMdInHTML, TestMarkdownInHTMLPostProcessor]:
+    for test_class in [TestDefaultwMdInHTML, TestMdInHTML, TestMarkdownInHTMLPostProcessor, TestMdInHtmlNestingLimit]:
         tests = loader.loadTestsFromTestCase(test_class)
         suite.addTests(tests)
     return suite
