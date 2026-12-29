@@ -19,6 +19,8 @@ See the [Contributing Guide](contributing.md) for details.
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).
+* The `footnotes` extension no longer replaces a code block or a paragraph
+  containing the placement marker in a code span with the footnote list.
 * The `admonition` extension now checks for `admonition` as a distinct class
   name instead of matching any class containing `admonition`, so an indented
   block after a `div` such as `<div class="not-admonition">` is no longer

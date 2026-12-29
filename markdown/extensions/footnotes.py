@@ -24,7 +24,7 @@ from ..blockprocessors import BlockProcessor, ReferenceProcessor
 from ..inlinepatterns import InlineProcessor
 from ..treeprocessors import Treeprocessor
 from ..postprocessors import Postprocessor
-from .. import util
+from .. import treeprocessors, util
 from collections import OrderedDict
 import re
 import copy
@@ -176,21 +176,39 @@ class FootnoteExtension(Extension):
         self, root: etree.Element
     ) -> tuple[etree.Element, etree.Element, bool] | None:
         """ Return ElementTree Element that contains Footnote placeholder. """
+        marker = self.getConfig("PLACE_MARKER")
+
+        def has_marker(text):
+            if not text or marker not in text:
+                return False
+            if '`' not in text or not hasattr(self, 'md') or 'backtick' not in self.md.inlinePatterns:
+                return True
+
+            # Footnotes must be placed before inline processing. Parse only backticks
+            # on a copy so that references and other inline patterns run just once.
+            wrapper = etree.Element('div')
+            paragraph = etree.SubElement(wrapper, 'p')
+            paragraph.text = text
+            inline = treeprocessors.InlineProcessor(self.md)
+            index = self.md.inlinePatterns.get_index_for_name('backtick')
+            inline.inlinePatterns = self.md.inlinePatterns[index:index + 1]
+            inline.run(wrapper)
+            return marker in (paragraph.text or '') or any(marker in (child.tail or '') for child in paragraph)
+
         def finder(element):
             for child in element:
-                if child.text:
-                    if child.text.find(self.getConfig("PLACE_MARKER")) > -1:
-                        return child, element, True
-                if child.tail:
-                    if child.tail.find(self.getConfig("PLACE_MARKER")) > -1:
-                        return child, element, False
-                child_res = finder(child)
-                if child_res is not None:
-                    return child_res
+                is_code = child.tag in ('pre', 'code')
+                if not is_code and has_marker(child.text):
+                    return child, element, True
+                if has_marker(child.tail):
+                    return child, element, False
+                if not is_code:
+                    child_res = finder(child)
+                    if child_res is not None:
+                        return child_res
             return None
 
-        res = finder(root)
-        return res
+        return finder(root)
 
     def setFootnote(self, id: str, text: str) -> None:
         """ Store a footnote for later retrieval. """
