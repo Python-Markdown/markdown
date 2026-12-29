@@ -64,14 +64,21 @@ class MetaPreprocessor(Preprocessor):
         """ Parse Meta-Data and store in Markdown.Meta. """
         meta: dict[str, Any] = {}
         key = None
+        begin_line = None
         lines = deque(lines)
         if lines and BEGIN_RE.match(lines[0]):
-            lines.popleft()
+            begin_line = lines.popleft()
+        has_end_delimiter = False
         while lines:
             line = lines.popleft()
             m1 = META_RE.match(line)
-            if line.strip() == '' or END_RE.match(line):
-                break  # blank line or end of YAML header - done
+            if END_RE.match(line):
+                has_end_delimiter = True
+                break  # end of YAML header - done
+            if line.strip() == '':
+                if begin_line is not None and not meta:
+                    lines.appendleft(line)
+                break  # blank line - done
             if m1:
                 key = m1.group('key').lower().strip()
                 value = m1.group('value').strip()
@@ -87,6 +94,8 @@ class MetaPreprocessor(Preprocessor):
                 else:
                     lines.appendleft(line)
                     break  # no meta data - done
+        if begin_line is not None and not meta and not has_end_delimiter:
+            lines.appendleft(begin_line)
         self.md.Meta = meta
         return list(lines)
 
