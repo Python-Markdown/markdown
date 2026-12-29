@@ -1300,6 +1300,20 @@ class TestTOC(TestCase):
             extensions=[TocExtension(permalink=True, permalink_title="パーマリンク", slugify=slugify_unicode)]
         )
 
+    def testSlugifyUnicodeKeepsCombiningMarks(self):
+        from markdown.extensions.toc import slugify_unicode
+        # Combining marks (vowel signs, viramas) are part of the word in
+        # Indic scripts and must not be stripped from the slug.
+        self.assertEqual(slugify_unicode('हिन्दी भाषा', '-'), 'हिन्दी-भाषा')
+        self.assertEqual(slugify_unicode('વાસ્તવિક શહેર', '-'), 'વાસ્તવિક-શહેર')
+        self.assertEqual(slugify_unicode('தமிழ் நாடு', '-'), 'தமிழ்-நாடு')
+        self.assertEqual(slugify_unicode('বাংলা', '-'), 'বাংলা')
+        # Words which differ only by a combining mark must not collide.
+        self.assertNotEqual(slugify_unicode('काल', '-'), slugify_unicode('कल', '-'))
+        # Existing behaviour for other scripts is unchanged.
+        self.assertEqual(slugify_unicode('café déjà vu', '-'), 'café-déjà-vu')
+        self.assertEqual(slugify_unicode('日本語 見出し', '-'), '日本語-見出し')
+
     def testPermalinkWithExtendedLatinInID(self):
         self.assertMarkdownRenders(
             '# Théâtre',
