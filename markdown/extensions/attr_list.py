@@ -30,10 +30,12 @@ from typing import TYPE_CHECKING
 from . import Extension
 from ..serializers import BOOLEAN_ATTRIBUTES
 from ..treeprocessors import Treeprocessor
+from ..util import HTML_PLACEHOLDER_RE
 import re
 
 if TYPE_CHECKING:  # pragma: no cover
     from xml.etree.ElementTree import Element
+    from .. import Markdown
 
 
 def _handle_double_quote(s, t):
@@ -109,6 +111,27 @@ def sanitize_name(name: str) -> str:
     See <https://www.w3.org/TR/REC-xml-names/#NT-NCName>.
     """
     return NAME_RE.sub('_', name)
+
+
+def expand_stashed_html(value: str, md: Markdown) -> str:
+    """ Return an attribute value with any raw HTML placeholder replaced by the HTML it stands for.
+
+    The serializer escapes attribute values, but the raw HTML postprocessor restores stashed HTML
+    in the serialized document, so a placeholder left in a value is written to the output as the
+    raw markup it stands for. Resolving it here keeps the value a value.
+    """
+    def sub(m: re.Match[str]) -> str:
+        key = int(m.group(1))
+        if key >= md.htmlStash.html_counter:
+            return m.group(0)
+        html = md.htmlStash.rawHtmlBlocks[key]
+        if not isinstance(html, str):
+            # An `etree` Element, stashed by the `md_in_html` extension.
+            html = md.serializer(html)
+        # Stashed HTML may itself hold a placeholder, of a lower key.
+        return HTML_PLACEHOLDER_RE.sub(sub, html)
+
+    return HTML_PLACEHOLDER_RE.sub(sub, value)
 
 
 class AttrListTreeprocessor(Treeprocessor):
@@ -191,6 +214,8 @@ class AttrListTreeprocessor(Treeprocessor):
             return remainder
 
         for k, v in attrs:
+            if v is not None:
+                v = expand_stashed_html(v, self.md)
             if k == '.':
                 # add to class
                 cls = elem.get('class')

@@ -78,6 +78,24 @@ class TestAttrList(TestCase):
             '<h1 id="*Foo*"><code>*Foo*</code></h1>'
         )
 
+    def test_raw_html_in_attribute_value(self):
+        # Raw HTML in a value is stashed before the value is read and restored
+        # after the value is escaped, so it used to close the attribute and add
+        # attributes of its own to the element.
+        self.assertMarkdownRenders(
+            '# Heading {: title="<i a="" onmouseover="alert(1)" b="">" }\n\n*text*{: class="<q cite="">" }',
+            '<h1 title="&lt;i a=&quot;&quot; onmouseover=&quot;alert(1)&quot; b=&quot;&quot;&gt;">Heading</h1>\n'
+            '<p><em class="&lt;q cite=&quot;&quot;&gt;">text</em></p>'
+        )
+
+    def test_raw_html_nested_in_attribute_value(self):
+        # The raw HTML of one placeholder can hold another, so a single pass
+        # would leave the inner one to be restored in the attribute.
+        self.assertMarkdownRenders(
+            '# Heading {: title="<x y=[link <hr> text](u)>" }',
+            '<h1 title="&lt;x y=&lt;a href=&quot;u&quot;&gt;link \\&lt;hr&gt; text&lt;/a&gt;&gt;">Heading</h1>'
+        )
+
     def test_unclosed_curly_with_long_run_of_spaces(self):
         """
         An unclosed attribute list followed by a long run of spaces should be
