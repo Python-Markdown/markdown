@@ -155,6 +155,27 @@ The body. This is paragraph one.'''
         )
         self.assertEqual(self.md.Meta, {})
 
+    def testStandaloneBeginDelimiterIsKept(self):
+        """ Test that a leading `---` with no metadata or closing delimiter is kept. """
+
+        self.assertEqual(self.md.convert('---\n\nThe body.'), '<hr />\n<p>The body.</p>')
+        self.assertEqual(self.md.Meta, {})
+        self.assertEqual(self.md.convert('---'), '<hr />')
+        self.assertEqual(self.md.Meta, {})
+        self.assertEqual(
+            self.md.convert('---\nThe body.'),
+            '<hr />\n<p>The body.</p>'
+        )
+        self.assertEqual(self.md.Meta, {})
+
+    def testEmptyYamlHeaderWithEndDelimiter(self):
+        """ Test that an empty YAML header with an explicit closing delimiter is stripped. """
+
+        self.assertEqual(self.md.convert('---\n---\nThe body.'), '<p>The body.</p>')
+        self.assertEqual(self.md.Meta, {})
+        self.assertEqual(self.md.convert('---\n...\nThe body.'), '<p>The body.</p>')
+        self.assertEqual(self.md.Meta, {})
+
     def testManyMetaDataLines(self):
         """ Test a header of many meta-data lines. """
 
