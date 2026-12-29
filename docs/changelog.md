@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `meta` extension only treats `---` or `...` as a delimiter when nothing
+  or white space follows it. A first line such as `-----` or `...and then` is no
+  longer removed from the document (#1769).
 * The `footnotes` extension no longer replaces a code block or a paragraph
   containing the placement marker in a code span with the footnote list.
 * The `admonition` extension now checks for `admonition` as a distinct class
@@ -30,6 +33,8 @@ See the [Contributing Guide](contributing.md) for details.
   older definitions of the same abbreviation on the next reset (#1763).
 * Fix quadratic rendering time for many links or images whose parentheses do not
   close, or whose target contains a quote which does not close (#798).
+* Fix quadratic rendering time for many links or images inside or after square
+  brackets which are nested or do not close (#798).
 
 ## [3.11.5] - 2026-12-24
 
