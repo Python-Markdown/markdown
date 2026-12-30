@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* Avoid `RecursionError` on deeply nested HTML elements in the `md_in_html`
+  extension and `PrettifyTreeprocessor` by processing nested elements
+  iteratively (#1752).
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).
@@ -27,8 +30,6 @@ See the [Contributing Guide](contributing.md) for details.
   absorbed into that `div` (#1765).
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
-* The `md_in_html` extension stops parsing Markdown in elements nested close
-  to the recursion limit, instead of raising a `RecursionError` (#1758).
 * Loading a new glossary with `AbbrExtension.load_glossary` now replaces
   older definitions of the same abbreviation on the next reset (#1763).
 * Fix quadratic rendering time for many links or images whose parentheses do not

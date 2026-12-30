@@ -27,20 +27,6 @@ from markdown import Markdown
 from xml.etree.ElementTree import Element
 
 
-class TestMdInHtmlNestingLimit(TestCase):
-    """ Deeply nested `markdown="1"` elements must not raise `RecursionError`. """
-
-    def test_nesting_stops_short_of_the_recursion_limit(self):
-        # Eighty levels of nesting is more than the limit below allows to parse.
-        source = '<div markdown="1">\n' * 80 + 'x\n' + '</div>\n' * 80
-        with recursionlimit(200):
-            output = Markdown(extensions=['md_in_html']).convert(source)
-        self.assertEqual(output.count('<div'), 80)
-        # The elements past the limit are left unparsed, keeping their `markdown` attribute.
-        self.assertIn('markdown="block"', output)
-        self.assertIn('x', output)
-
-
 class TestMarkdownInHTMLPostProcessor(TestCase):
     """ Ensure any remaining elements in HTML stash are properly serialized. """
 
@@ -1600,11 +1586,72 @@ class TestMdInHTML(TestCase):
         )
         self.assertEqual(md.convert(src), '<a-b>\n<p><em>asdf</em></p>\n</a-b>')
 
+    def test_deeply_nested_markdown_block(self):
+        depth = 200
+        src = '<div markdown="1">\n' * depth + '*a*\n' + '</div>\n' * depth
+        expected = '<div>\n' * depth + '<p><em>a</em></p>\n' + '</div>\n' * depth
+        md = Markdown(extensions=['md_in_html'])
+        with recursionlimit(120):
+            out = md.convert(src)
+        self.assertMultiLineEqual(out, expected.rstrip('\n'))
+
+    def test_deeply_nested_markdown_block_with_siblings(self):
+        depth = 200
+        src = (
+            '<div markdown="1">\n' * depth
+            + 'a\n'
+            + '\n\nb\n</div>\n' * depth
+        )
+        expected = (
+            '<div>\n' * depth
+            + '<p>a</p>\n'
+            + '<p>b</p>\n</div>\n' * depth
+        )
+        md = Markdown(extensions=['md_in_html'])
+        with recursionlimit(120):
+            out = md.convert(src)
+        self.assertMultiLineEqual(out, expected.rstrip('\n'))
+
+    def test_deeply_nested_markdown_span(self):
+        depth = 200
+        src = '<div markdown="span">\n' * depth + '*a*\n' + '</div>\n' * depth
+        md = Markdown(extensions=['md_in_html'])
+        with recursionlimit(120):
+            out = md.convert(src)
+        self.assertEqual(out.count('<div>'), depth)
+        self.assertEqual(out.count('</div>'), depth)
+        self.assertIn('<em>a</em>', out)
+
+    def test_deeply_nested_markdown_off(self):
+        depth = 200
+        src = (
+            '<div markdown="1">\n'
+            + '<div markdown="0">\n' * depth
+            + '*a*\n'
+            + '</div>\n' * (depth + 1)
+        )
+        md = Markdown(extensions=['md_in_html'])
+        with recursionlimit(120):
+            out = md.convert(src)
+        self.assertEqual(out.count('<div>'), depth + 1)
+        self.assertEqual(out.count('</div>'), depth + 1)
+        self.assertIn('*a*', out)
+        self.assertNotIn('<em>', out)
+
+    def test_deeply_nested_markdown_block_with_extra(self):
+        depth = 200
+        src = '<div markdown="1">\n' * depth + '*a*\n' + '</div>\n' * depth
+        md = Markdown(extensions=['extra'])
+        with recursionlimit(120):
+            out = md.convert(src)
+        self.assertEqual(out.count('<div>'), depth)
+        self.assertIn('<p><em>a</em></p>', out)
+
 
 def load_tests(loader, tests, pattern):
     """ Ensure `TestHTMLBlocks` doesn't get run twice by excluding it here. """
     suite = TestSuite()
-    for test_class in [TestDefaultwMdInHTML, TestMdInHTML, TestMarkdownInHTMLPostProcessor, TestMdInHtmlNestingLimit]:
+    for test_class in [TestDefaultwMdInHTML, TestMdInHTML, TestMarkdownInHTMLPostProcessor]:
         tests = loader.loadTestsFromTestCase(test_class)
         suite.addTests(tests)
     return suite

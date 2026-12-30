@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import Extension
+from .. import util
 from ..serializers import BOOLEAN_ATTRIBUTES
 from ..treeprocessors import Treeprocessor
 import re
@@ -120,7 +121,7 @@ class AttrListTreeprocessor(Treeprocessor):
     NAME_RE = NAME_RE
 
     def run(self, doc: Element) -> None:
-        for elem in doc.iter():
+        for elem in util._iter_elements(doc):
             if self.md.is_block_level(elem.tag):
                 # Block level: check for `attrs` on last line of text
                 RE = self.BLOCK_RE

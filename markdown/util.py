@@ -179,6 +179,17 @@ def nearing_recursion_limit() -> bool:
     return sys.getrecursionlimit() - _get_stack_depth() < 100
 
 
+def _iter_elements(elem: etree.Element, tag: str | None = None) -> Iterator[etree.Element]:
+    """Iterate over `elem` and its descendants in document order without recursion."""
+    stack = [elem]
+    while stack:
+        el = stack.pop()
+        if tag is None or el.tag == tag:
+            yield el
+        if len(el):
+            stack.extend(reversed(el))
+
+
 # MISC AUXILIARY CLASSES
 # =============================================================================
 
