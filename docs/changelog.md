@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `fenced_code` extension no longer writes the value of `hl_lines` as a
+  Python list, as in `hl_lines="[1, 3]"`, when the `attr_list` extension is
+  enabled and syntax highlighting is not.
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).
