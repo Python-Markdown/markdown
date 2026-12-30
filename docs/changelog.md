@@ -19,6 +19,9 @@ See the [Contributing Guide](contributing.md) for details.
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).
+* The `codehilite` extension no longer takes a first line which begins with only
+  two colons for a language identifier. Code such as `::selection {` lost its
+  first line. As documented, three or more colons are needed (#XXXX).
 * The `footnotes` extension no longer replaces a code block or a paragraph
   containing the placement marker in a code span with the footnote list.
 * The `admonition` extension now checks for `admonition` as a distinct class

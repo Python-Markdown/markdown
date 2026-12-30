@@ -511,6 +511,33 @@ class TestCodeHiliteExtension(TestCase):
             extensions=[CodeHiliteExtension(linenums=None)]
         )
 
+    def testTwoColonsAreCode(self):
+        # Only three or more colons identify a language.
+        for line in ('::selection {}', '::std::string name;', '::1 localhost'):
+            with self.subTest(line=line):
+                self.assertMarkdownRenders(
+                    f'\t{line}\n\tsecond line',
+                    (
+                        f'<pre class="codehilite"><code>{line}\n'
+                        'second line\n'
+                        '</code></pre>'
+                    ),
+                    extensions=[CodeHiliteExtension(use_pygments=False)]
+                )
+
+    def testMoreThanThreeColons(self):
+        self.assertMarkdownRenders(
+            (
+                '\t::::python\n'
+                '\t# A Code Comment'
+            ),
+            (
+                '<pre class="codehilite"><code class="language-python"># A Code Comment\n'
+                '</code></pre>'
+            ),
+            extensions=[CodeHiliteExtension(use_pygments=False)]
+        )
+
     def testHighlightLinesWithColon(self):
         if has_pygments:
             expected = (
