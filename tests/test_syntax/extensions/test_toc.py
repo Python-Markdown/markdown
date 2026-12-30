@@ -203,6 +203,52 @@ class TestTOC(TestCase):
             extensions=[TocExtension(), 'attr_list']
         )
 
+    def testAttributeValueWithEscapedAngleBracket(self):
+        self.assertMarkdownRenders(
+            "# Python support {: title='Python \\> 3' }",
+            '<h1 id="python-support" title="Python &gt; 3">Python support</h1>',
+            expected_attrs={
+                'toc': (
+                    '<div class="toc">\n<ul>\n'
+                    '<li><a href="#python-support">Python support</a></li>\n'
+                    '</ul>\n</div>\n'
+                ),
+                'toc_tokens': [{
+                    'level': 1,
+                    'id': 'python-support',
+                    'name': 'Python support',
+                    'html': 'Python support',
+                    'data-toc-label': '',
+                    'children': []
+                }]
+            },
+            extensions=[TocExtension(), 'attr_list']
+        )
+
+    def testRawHTMLAroundInlineTagInHeading(self):
+        heading = 'Image <img src=`x` onerror=alert(1)> support'
+        rendered = 'Image <img src=<code>x</code> onerror=alert(1)> support'
+        self.assertMarkdownRenders(
+            f'# {heading}',
+            f'<h1 id="image-img-srcx-onerroralert1-support">{rendered}</h1>',
+            expected_attrs={
+                'toc': (
+                    '<div class="toc">\n<ul>\n'
+                    '<li><a href="#image-img-srcx-onerroralert1-support">'
+                    'Image &lt;img src=x onerror=alert(1)&gt; support</a></li>\n'
+                    '</ul>\n</div>\n'
+                ),
+                'toc_tokens': [{
+                    'level': 1,
+                    'id': 'image-img-srcx-onerroralert1-support',
+                    'name': 'Image &lt;img src=x onerror=alert(1)&gt; support',
+                    'html': rendered,
+                    'data-toc-label': '',
+                    'children': []
+                }]
+            }
+        )
+
     def testUniqueIds(self):
         self.assertMarkdownRenders(
             self.dedent(
@@ -1209,6 +1255,27 @@ class TestTOC(TestCase):
                 '<a class="headerlink" href="#header">&para;</a>'                 # noqa
             '</h1>',                                                              # noqa
             extensions=[TocExtension(permalink=True, permalink_title="")]
+        )
+
+    def testSeparator(self):
+        self.assertMarkdownRenders(
+            '# Some  Header',
+            '<h1 id="some_header">Some  Header</h1>',
+            extensions=[TocExtension(separator='_')]
+        )
+
+    def testSeparatorWithRegexSpecialChar(self):
+        self.assertMarkdownRenders(
+            '# Some  Header Text',
+            '<h1 id="some^header^text">Some  Header Text</h1>',
+            extensions=[TocExtension(separator='^')]
+        )
+
+    def testSeparatorWithBackslash(self):
+        self.assertMarkdownRenders(
+            '# Some  Header Text',
+            '<h1 id="some\\header\\text">Some  Header Text</h1>',
+            extensions=[TocExtension(separator='\\')]
         )
 
     def testPermalinkWithUnicodeInID(self):

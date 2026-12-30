@@ -88,7 +88,7 @@ from __future__ import annotations
 from . import Extension
 from ..inlinepatterns import HtmlInlineProcessor, HTML_RE
 from ..treeprocessors import InlineProcessor
-from ..util import Registry
+from ..util import AtomicString, Registry
 from typing import TYPE_CHECKING, Sequence
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -176,6 +176,29 @@ class SubstituteTextPattern(HtmlInlineProcessor):
             else:
                 result += self.md.htmlStash.store(part)
         return result, m.start(0), m.end(0)
+
+
+class SmartyInlineProcessor(InlineProcessor):
+    """ Apply the Smarty patterns, after closing the quotes that end a block or line. """
+
+    def __init__(self, md: Markdown, closing_quotes: dict[str, str]):
+        super().__init__(md)
+        self.closing_quotes = closing_quotes
+
+    def run(self, tree: etree.Element, ancestors: list[str] | None = None) -> etree.Element:
+        # In `"*text*"` the last quote is all of the tail of the `em` element,
+        # so the patterns cannot see that it follows a word. Before another
+        # element it may be an opening quote, so that is left to the patterns.
+        for parent in tree.iter():
+            for index, element in enumerate(parent):
+                tail = element.tail
+                if (
+                    tail and not isinstance(tail, AtomicString)
+                    and all(char in self.closing_quotes for char in tail)
+                    and (index + 1 == len(parent) or parent[index + 1].tag == 'br')
+                ):
+                    element.tail = ''.join(self.md.htmlStash.store(self.closing_quotes[char]) for char in tail)
+        return super().run(tree, ancestors)
 
 
 class SmartyExtension(Extension):
@@ -285,7 +308,11 @@ class SmartyExtension(Extension):
             md.inlinePatterns.register(HtmlInlineProcessor(HTML_STRICT_RE, md), 'html', 90)
         if configs['smart_dashes']:
             self.educateDashes(md)
-        inlineProcessor = InlineProcessor(md)
+        closing_quotes = {
+            "'": self.substitutions['right-single-quote'],
+            '"': self.substitutions['right-double-quote'],
+        } if configs['smart_quotes'] else {}
+        inlineProcessor = SmartyInlineProcessor(md, closing_quotes)
         inlineProcessor.inlinePatterns = self.inlinePatterns
         md.treeprocessors.register(inlineProcessor, 'smarty', 6)
         md.ESCAPED_CHARS.extend(['"', "'"])

@@ -12,16 +12,55 @@ and this project adheres to the
 [Python Version Specification](https://packaging.python.org/en/latest/specifications/version-specifiers/).
 See the [Contributing Guide](contributing.md) for details.
 
-## Unreleased
+## [Unreleased]
 
 ### Fixed
 
 * Avoid `RecursionError` on deeply nested HTML elements in the `md_in_html`
   extension and `PrettifyTreeprocessor` by processing nested elements
-  iteratively.
+  iteratively (#1752).
+* The `meta` extension only treats `---` or `...` as a delimiter when nothing
+  or white space follows it. A first line such as `-----` or `...and then` is no
+  longer removed from the document (#1769).
+* The `footnotes` extension no longer replaces a code block or a paragraph
+  containing the placement marker in a code span with the footnote list.
+* The `admonition` extension now checks for `admonition` as a distinct class
+  name instead of matching any class containing `admonition`, so an indented
+  block after a `div` such as `<div class="not-admonition">` is no longer
+  absorbed into that `div` (#1765).
+* Fix quadratic rendering time for deeply nested square brackets which are all
+  closed, a regression in 3.11.5 (#1764).
+* Loading a new glossary with `AbbrExtension.load_glossary` now replaces
+  older definitions of the same abbreviation on the next reset (#1763).
+* Fix quadratic rendering time for many links or images whose parentheses do not
+  close, or whose target contains a quote which does not close (#798).
+* Fix quadratic rendering time for many links or images inside or after square
+  brackets which are nested or do not close (#798).
+
+## [3.11.5] - 2026-12-24
+
+### Fixed
+
+* The `smarty` extension now closes a quote which stands alone after an inline
+  element at the end of a block or line, as in `"*text*"` or `"[text](url)"`.
+  It was rendered as a second opening quote (#1757).
+* The `toc` extension no longer takes the heading label from the wrong part
+  of the rendered heading when one of the heading's own attributes holds an
+  escaped `>`, as in `# head {: title='a \> b' }`. Escapes are now removed
+  after the parent tag is stripped rather than before (#1754).
+* Escape the `name` of each heading in the `toc` extension's `toc_tokens`, as the
+  value of `data-toc-label` already was. Stripping the tags of a rendered heading
+  leaves raw HTML which was never a complete tag as it was written, and removing
+  the tags around it can leave a complete tag behind, so a heading could put an
+  element into the `name` which the documentation describes as sanitized. The
+  rendered table of contents and the heading ids are unchanged (#1748).
 * An abbreviation that begins or ends with a symbol, such as `C++`, `C#` or
   `.NET`, is now found when it stands on its own. It was only matched when a
   letter or digit touched the symbol, as in `C++x` (#1744).
+* The `separator` of the `toc` extension is escaped before it is used in a
+  regular expression in `slugify`. A separator such as `^` no longer turns
+  the words of the id into separators, and a separator of `\` no longer
+  raises an error (#1747).
 * Apply the rule of 3 consistently: when the opener can both open and close
   (`a**a*`), text after several spans that close together ends up in the right
   span, and a hard line break next to a delimiter counts as white space (#1743).
@@ -40,16 +79,20 @@ See the [Contributing Guide](contributing.md) for details.
   regression in 3.11.4. The closing bracket for each index of the text is now
   found only when a link's bracket does not close, rather than once for every
   link (#1664).
+* The inline treeprocessor no longer takes quadratic time when it runs over
+  a paragraph which already has many inline elements, as with the `smarty`
+  extension. The tail of each element was placed by searching its parent for
+  the element (#1742).
 * Fix cubic processing time in the `legacy_attrs` extension for text with many
   `{@` that are not closed by a `}` (#1721).
 * Footnote definitions are no longer recognized within a footnote definition,
   matching PHP Markdown Extra: an indented definition nested in another
   footnote's content now remains as text in the parent footnote instead of
   being silently dropped and leaving references pointing at a missing
-  `#fn:` anchor (#1681). When the `footnotes` extension is enabled, link
+  `#fn:` anchor. When the `footnotes` extension is enabled, link
   reference definitions can no longer use an identifier starting with `^`,
   which is footnote definition syntax; without the extension the core
-  behavior is unchanged.
+  behavior is unchanged (#1681).
 * The `fenced_code` extension no longer raises `TypeError` for boolean options (e.g.
   `linenums=true`) set with `attr_list` when `codehilite` is not enabled. The values
   are now serialized like any other attribute (#1713).

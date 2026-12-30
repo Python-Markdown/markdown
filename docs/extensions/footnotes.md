@@ -98,7 +98,8 @@ The following options are provided to configure the output:
 
 * **`PLACE_MARKER`**:
     A text string used to mark the position where the footnotes are rendered.
-    Defaults to `///Footnotes Go Here///`.
+    Defaults to `///Footnotes Go Here///`. Markers in code blocks and inline
+    code spans are ignored.
 
     If the place marker text is not found in the document, the footnote
     definitions are placed at the end of the resulting HTML document.
