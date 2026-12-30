@@ -25,6 +25,8 @@ See the [Contributing Guide](contributing.md) for details.
   name instead of matching any class containing `admonition`, so an indented
   block after a `div` such as `<div class="not-admonition">` is no longer
   absorbed into that `div` (#1765).
+* Footnotes now follow the order of their references when `UNIQUE_IDS` is
+  enabled and `USE_DEFINITION_ORDER` is disabled (#1762).
 * Fix quadratic rendering time for deeply nested square brackets which are all
   closed, a regression in 3.11.5 (#1764).
 * The `md_in_html` extension stops parsing Markdown in elements nested close
