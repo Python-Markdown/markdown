@@ -133,12 +133,128 @@ class InlineProcessor(Treeprocessor):
             startIndex = 0
             count = len(self.inlinePatterns)
             while patternIndex < count:
-                data, matched, startIndex = self.__applyPattern(
-                    self.inlinePatterns[patternIndex], data, patternIndex, startIndex
-                )
-                if not matched:
+                pattern = self.inlinePatterns[patternIndex]
+                if isinstance(pattern, inlinepatterns.InlineProcessor):
+                    data = self.__applyInlinePattern(pattern, data, patternIndex)
                     patternIndex += 1
+                    startIndex = 0
+                else:  # pragma: no cover
+                    data, matched, startIndex = self.__applyPattern(
+                        pattern, data, patternIndex, startIndex
+                    )
+                    if not matched:
+                        patternIndex += 1
         return data
+
+    def __applyInlinePattern(
+        self,
+        pattern: inlinepatterns.InlineProcessor,
+        data: str,
+        patternIndex: int,
+    ) -> str:
+        """
+        Apply a new-style `InlineProcessor` pattern across all matches in `data`
+        in a single pass, collecting pieces and joining them once.
+        """
+        for exclude in pattern.ANCESTOR_EXCLUDES:
+            if exclude.lower() in self.ancestors:
+                return data
+
+        compiled = pattern.getCompiledRegExp()
+        has_match = hasattr(compiled, 'match')
+        parts: list[str] = []
+        last_end = 0
+        pos = 0
+        last_placeholder = ''
+        data_len = len(data)
+
+        while pos <= data_len:
+            match = None
+            for candidate in compiled.finditer(data, pos):
+                # If a match starts immediately after a prior replacement,
+                # verify lookbehind/boundary assertions against the placeholder
+                # that replaced `data[:last_end]`.
+                if (
+                    last_end
+                    and has_match
+                    and candidate.start(0) == last_end
+                    and compiled.match(
+                        last_placeholder + data[last_end:candidate.end(0)],
+                        len(last_placeholder),
+                    ) is None
+                ):
+                    continue
+                match = candidate
+                break
+
+            # If a prior replacement may have unblocked a negative lookbehind
+            # right at `last_end` (e.g., `\\` before a backtick), materialize
+            # `data` so `handleMatch` receives consistent offsets.
+            if (
+                last_end
+                and pos == last_end
+                and has_match
+                and (match is None or match.start(0) > last_end)
+                and compiled.match(
+                    last_placeholder + data[last_end:last_end + 16],
+                    len(last_placeholder),
+                ) is not None
+            ):
+                prefix = ''.join(parts)
+                data = prefix + data[last_end:]
+                data_len = len(data)
+                pos = len(prefix)
+                parts.clear()
+                last_end = 0
+                last_placeholder = ''
+                continue
+
+            if match is None:
+                break
+
+            node, start, end = pattern.handleMatch(match, data)
+            if start is None or end is None:
+                pos = match.end(0) if match.end(0) > match.start(0) else match.start(0) + 1
+                continue
+
+            if node is None:
+                pos = end
+                continue
+
+            if not isinstance(node, str):
+                if not isinstance(node.text, util.AtomicString):
+                    # We need to process current node too
+                    for child in [node] + list(node):
+                        if not isString(node):
+                            if child.text:
+                                self.ancestors.append(child.tag.lower())
+                                child.text = self.__handleInline(
+                                    child.text, patternIndex + 1
+                                )
+                                self.ancestors.pop()
+                            if child.tail:
+                                child.tail = self.__handleInline(
+                                    child.tail, patternIndex
+                                )
+
+            placeholder = self.__stashNode(node, pattern.type())
+
+            if start < last_end:
+                # Rare fallback if `handleMatch` reached back before `last_end`.
+                prefix = ''.join(parts)
+                data = prefix + data[last_end:]
+                return self.__applyInlinePattern(pattern, data, patternIndex)
+
+            parts.append(data[last_end:start])
+            parts.append(placeholder)
+            last_end = end
+            last_placeholder = placeholder
+            pos = end
+
+        if not parts:
+            return data
+        parts.append(data[last_end:])
+        return ''.join(parts)
 
     def __processElementText(self, node: etree.Element, subnode: etree.Element, isText: bool = True) -> None:
         """
@@ -187,23 +303,36 @@ class InlineProcessor(Treeprocessor):
             List with `ElementTree` elements with applied inline patterns.
 
         """
+        text_parts: list[str] = []
+
+        def flushText() -> None:
+            if not text_parts:
+                return
+            if len(text_parts) == 1:
+                text = text_parts[0]
+            else:
+                text = ''.join(text_parts)
+            text_parts.clear()
+            if result:
+                if result[-1][0].tail:
+                    result[-1][0].tail += text
+                else:
+                    result[-1][0].tail = text
+            elif not isText:
+                if parent.tail:
+                    parent.tail += text
+                else:
+                    parent.tail = text
+            else:
+                if parent.text:
+                    parent.text += text
+                else:
+                    parent.text = text
+
         def linkText(text: str | None) -> None:
             if text:
-                if result:
-                    if result[-1][0].tail:
-                        result[-1][0].tail += text
-                    else:
-                        result[-1][0].tail = text
-                elif not isText:
-                    if parent.tail:
-                        parent.tail += text
-                    else:
-                        parent.tail = text
-                else:
-                    if parent.text:
-                        parent.text += text
-                    else:
-                        parent.text = text
+                text_parts.append(text)
+
         result = []
         strartIndex = 0
         while data:
@@ -233,6 +362,7 @@ class InlineProcessor(Treeprocessor):
                         strartIndex = phEndIndex
                         continue
 
+                    flushText()
                     strartIndex = phEndIndex
                     result.append((node, self.ancestors[:]))
 
@@ -248,6 +378,7 @@ class InlineProcessor(Treeprocessor):
                 linkText(text)
                 data = ""
 
+        flushText()
         return result
 
     def __applyPattern(

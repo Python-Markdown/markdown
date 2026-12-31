@@ -188,6 +188,19 @@ class TestSmarty(TestCase):
             '<p>' + '<code>a</code> &ldquo;b&rdquo; ' * count + '</p>'
         )
 
+    def test_many_inline_matches(self):
+        """ Many inline matches in one paragraph do not take quadratic time. """
+        count = 8000
+        self.assertMarkdownRenders(
+            '"hello" -- ... ' * count,
+            '<p>' + '&ldquo;hello&rdquo; &ndash; &hellip; ' * count + '</p>'
+        )
+
+    def test_adjacent_quotes(self):
+        """ Adjacent quotes respect placeholder boundaries for lookbehind patterns. """
+        self.assertMarkdownRenders('foo""', '<p>foo&rdquo;&ldquo;</p>')
+        self.assertMarkdownRenders("foo''", '<p>foo&rsquo;&lsquo;</p>')
+
 
 class TestSmartyAngledQuotes(TestCase):
 
