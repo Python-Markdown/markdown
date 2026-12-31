@@ -186,6 +186,20 @@ class TestAbbr(TestCase):
             extensions=[AbbrExtension(glossary={'HTML': '', 'W3C': 'World Wide Web Consortium'})]
         )
 
+    def test_abbr_glossary_empty_abbreviation(self):
+        self.assertMarkdownRenders(
+            'HTML W3C',
+            '<p>HTML <abbr title="World Wide Web Consortium">W3C</abbr></p>',
+            extensions=[AbbrExtension(glossary={'': 'Empty', 'W3C': 'World Wide Web Consortium'})]
+        )
+
+    def test_abbr_glossary_only_empty_abbreviation(self):
+        self.assertMarkdownRenders(
+            'plain text',
+            '<p>plain text</p>',
+            extensions=[AbbrExtension(glossary={'': 'Empty'})]
+        )
+
     def test_load_glossary_replaces_existing_entries(self):
         extension = AbbrExtension(glossary={'API': 'Original', 'CSS': 'Style sheets'})
         md = Markdown(extensions=[extension])

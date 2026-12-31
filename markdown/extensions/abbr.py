@@ -130,8 +130,12 @@ class AbbrTreeprocessor(Treeprocessor):
         if not self.abbrs:
             # No abbreviations defined. Skip running processor.
             return
-        # Build and compile regex
-        abbr_list = list(self.abbrs.keys())
+        # Build and compile regex. An empty abbreviation (which can only come
+        # from a glossary, as definitions require a non-empty abbreviation)
+        # would match everywhere, so it is ignored.
+        abbr_list = [key for key in self.abbrs.keys() if key]
+        if not abbr_list:
+            return
         abbr_list.sort(key=len, reverse=True)
         # `\b` would not do: beside an abbreviation such as `C++` it asks for a word character.
         self.RE = re.compile(f"(?<!\\w)(?:{ '|'.join(re.escape(key) for key in abbr_list) })(?!\\w)")
