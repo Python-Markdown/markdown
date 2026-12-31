@@ -30,7 +30,7 @@ from typing import Any
 
 def build_url(label: str, base: str, end: str) -> str:
     """ Build a URL from the label, a base, and an end. """
-    clean_label = re.sub(r'([ ]+_)|(_[ ]+)|([ ]+)', '_', label)
+    clean_label = re.sub(r'[ ]*_[ ]*|[ ]+', '_', label)
     return '{}{}{}'.format(base, clean_label, end)
 
 
