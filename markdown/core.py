@@ -181,10 +181,6 @@ class Markdown:
                 ext = self.build_extension(ext, configs.get(ext, {}))
             if isinstance(ext, Extension):
                 ext.extendMarkdown(self)
-                logger.debug(
-                    'Successfully loaded extension "%s.%s".'
-                    % (ext.__class__.__module__, ext.__class__.__name__)
-                )
             elif ext is not None:
                 raise TypeError(
                     'Extension "{}.{}" must be of type: "{}.{}"'.format(
@@ -225,9 +221,6 @@ class Markdown:
 
         try:
             module = importlib.import_module(ext_name)
-            logger.debug(
-                'Successfully imported extension module "%s".' % ext_name
-            )
         except ImportError as e:
             message = 'Failed loading extension "%s".' % ext_name
             e.args = (message,) + e.args[1:]
