@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* An empty abbreviation in the `abbr` extension's glossary is now ignored.
+  It previously matched everywhere and inserted empty `<abbr>` elements
+  around the document.
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).
