@@ -75,10 +75,10 @@ class HTMLExtractorExtra(HTMLExtractor):
     def close(self):
         """Handle any buffered data."""
         super().close()
-        # Handle any unclosed tags.
-        if self.mdstack:
-            # Close the outermost parent. `handle_endtag` will close all unclosed children.
-            self.handle_endtag(self.mdstack[0])
+        # Handle any unclosed tags, starting with the innermost. Closing only the outermost
+        # is not enough, as `handle_endtag` stops at the first child with the same tag.
+        for tag in reversed(self.mdstack.copy()):
+            self.handle_endtag(tag)
 
     def get_element(self) -> etree.Element:
         """ Return element from `treebuilder` and reset `treebuilder` for later use. """

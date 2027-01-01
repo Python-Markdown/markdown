@@ -16,6 +16,8 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `md_in_html` extension no longer drops the content of a `markdown` block
+  which contains an unclosed element with the same tag as the block.
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).

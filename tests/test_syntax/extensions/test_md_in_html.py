@@ -957,6 +957,34 @@ class TestMdInHTML(TestCase):
             )
         )
 
+    def test_md1_unclosed_nested_same_tag(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                """
+                _before_
+
+                <div markdown="1">
+
+                _foo_
+
+                <div markdown="1">
+
+                _bar_
+                """
+            ),
+            self.dedent(
+                """
+                <p><em>before</em></p>
+                <div>
+                <p><em>foo</em></p>
+                <div>
+                <p><em>bar</em></p>
+                </div>
+                </div>
+                """
+            )
+        )
+
     def test_md1_unclosed_p(self):
         self.assertMarkdownRenders(
             self.dedent(
