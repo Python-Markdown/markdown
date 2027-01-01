@@ -35,6 +35,8 @@ See the [Contributing Guide](contributing.md) for details.
   close, or whose target contains a quote which does not close (#798).
 * Fix quadratic rendering time for many links or images inside or after square
   brackets which are nested or do not close (#798).
+* Fix quadratic rendering time for many link reference definitions with the link
+  on the next line.
 
 ## [3.11.5] - 2026-12-24
 
