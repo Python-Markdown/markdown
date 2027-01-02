@@ -159,12 +159,14 @@ class AdmonitionProcessor(BlockProcessor):
                 p.text = title
                 p.set('class', self.CLASSNAME_TITLE)
         else:
-            # Sibling is a list item, but we need to wrap it's content should be wrapped in <p>
+            # Sibling is a list item, so wrap its text in `<p>` before any
+            # existing child elements (such as a nested sub-list).
             if sibling.tag in ('li', 'dd') and sibling.text:
                 text = sibling.text
                 sibling.text = ''
-                p = etree.SubElement(sibling, 'p')
+                p = etree.Element('p')
                 p.text = text
+                sibling.insert(0, p)
 
             div = sibling
 

@@ -328,3 +328,71 @@ class TestAdmonition(TestCase):
             ),
             extensions=['admonition', 'md_in_html']
         )
+
+    def test_list_item_with_sublist_and_continuation(self):
+        """
+        Wrapping a list item's text in `<p>` on a continuation paragraph must
+        insert the `<p>` before any existing nested sub-list.
+        """
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                !!! note
+                    - item 1
+                        - nested 1
+
+                        continuation
+                '''
+            ),
+            self.dedent(
+                '''
+                <div class="admonition note">
+                <p class="admonition-title">Note</p>
+                <ul>
+                <li>
+                <p>item 1</p>
+                <ul>
+                <li>nested 1</li>
+                </ul>
+                <p>continuation</p>
+                </li>
+                </ul>
+                </div>
+                '''
+            ),
+            extensions=['admonition']
+        )
+
+    def test_nested_list_item_with_sublist_and_continuation(self):
+        self.assertMarkdownRenders(
+            self.dedent(
+                '''
+                !!! note
+                    - level 1
+                        - level 2
+                            - level 3
+
+                            continuation of level 2
+                '''
+            ),
+            self.dedent(
+                '''
+                <div class="admonition note">
+                <p class="admonition-title">Note</p>
+                <ul>
+                <li>level 1<ul>
+                <li>
+                <p>level 2</p>
+                <ul>
+                <li>level 3</li>
+                </ul>
+                <p>continuation of level 2</p>
+                </li>
+                </ul>
+                </li>
+                </ul>
+                </div>
+                '''
+            ),
+            extensions=['admonition']
+        )
