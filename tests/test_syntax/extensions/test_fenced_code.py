@@ -455,6 +455,16 @@ class TestFencedCode(TestCase):
             extensions=['fenced_code', 'attr_list']
         )
 
+    def testFencedCodeHlLinesWithoutCodehilite(self):
+        # Without `codehilite`, `hl_lines` is a key/value pair like any other and keeps the value it was given.
+        for attrs in ('{ .python hl_lines="1 3" }', 'python hl_lines="1 3"'):
+            with self.subTest(attrs=attrs):
+                self.assertMarkdownRenders(
+                    f'``` {attrs}\nline 1\nline 2\nline 3\n```',
+                    '<pre><code class="language-python" hl_lines="1 3">line 1\nline 2\nline 3\n</code></pre>',
+                    extensions=['fenced_code', 'attr_list']
+                )
+
     def testFencedCodeBooleanAttrsWithoutCodehilite(self):
         # Boolean options are serialized like `attr_list` attributes when `codehilite` is not enabled (#1713).
         self.assertMarkdownRenders(

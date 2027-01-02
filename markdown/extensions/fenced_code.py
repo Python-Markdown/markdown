@@ -24,7 +24,7 @@ from __future__ import annotations
 from textwrap import dedent
 from . import Extension
 from ..preprocessors import Preprocessor
-from .codehilite import CodeHilite, CodeHiliteExtension, parse_hl_lines
+from .codehilite import CodeHilite, CodeHiliteExtension
 from .attr_list import get_attrs_and_remainder, sanitize_name, AttrListExtension
 from ..util import parseBoolValue
 from ..serializers import _escape_attrib_html, BOOLEAN_ATTRIBUTES
@@ -123,7 +123,7 @@ class FencedBlockPreprocessor(Preprocessor):
                         lang = m.group('lang')
                     if m.group('hl_lines'):
                         # Support `hl_lines` outside of `attrs` for backward-compatibility
-                        config['hl_lines'] = parse_hl_lines(m.group('hl_lines'))
+                        config['hl_lines'] = m.group('hl_lines')
 
                 # If `config` is not empty, then the `codehighlite` extension
                 # is enabled, so we call it to highlight the code
@@ -204,8 +204,6 @@ class FencedBlockPreprocessor(Preprocessor):
                 id = v
             elif k == '.':
                 classes.append(v)
-            elif k == 'hl_lines':
-                configs[k] = parse_hl_lines(v)
             elif k in self.bool_options:
                 configs[k] = parseBoolValue(v, fail_on_errors=False, preserve_none=True)
             else:
