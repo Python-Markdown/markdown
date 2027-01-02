@@ -16,6 +16,9 @@ See the [Contributing Guide](contributing.md) for details.
 
 ### Fixed
 
+* The `admonition` extension now inserts the wrapped `<p>` element before any
+  existing nested sub-list when a list item inside an admonition is followed
+  by a continuation paragraph, keeping the item text in document order.
 * The `meta` extension only treats `---` or `...` as a delimiter when nothing
   or white space follows it. A first line such as `-----` or `...and then` is no
   longer removed from the document (#1769).
