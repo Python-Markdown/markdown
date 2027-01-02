@@ -223,3 +223,25 @@ class TestReferenceLinks(TestCase):
                 'references': {f'id{i}': (f'http://example.com/{i}', None) for i in range(count)}
             }
         )
+
+    def test_many_reference_definitions_spanning_lines(self):
+        """
+        Definitions with the link on the next line should be consumed together
+        as well.
+        """
+        count = 10000
+        text = ''.join(f'[id{i}]:\nhttp://example.com/{i}\n' for i in range(count))
+        self.assertMarkdownRenders(
+            text,
+            '',
+            expected_attrs={
+                'references': {f'id{i}': (f'http://example.com/{i}', None) for i in range(count)}
+            }
+        )
+
+    def test_header_like_reference_after_reference_definition(self):
+        self.assertMarkdownRenders(
+            '[a]: http://example.com/a\n[b]:\n===',
+            '<h1>[b]:</h1>',
+            expected_attrs={'references': {'a': ('http://example.com/a', None)}}
+        )

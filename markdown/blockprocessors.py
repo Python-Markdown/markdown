@@ -602,10 +602,14 @@ class ReferenceProcessor(BlockProcessor):
             start = end = m.start()
             # Record the definitions on the following lines in this pass rather
             # than one per pass through the block processors. A definition after
-            # the first which spans lines is left for the next pass, as another
-            # processor may claim part of it.
+            # the first whose link could be the underline of a header or of the
+            # first row of a table is left for the next pass, as another
+            # processor may claim it.
             for m in self.RE.finditer(block, start):
-                if m.start() > start and (block[end:m.start()].strip('\n') or '\n' in m.group()):
+                if m.start() > start and (
+                    block[end:m.start()].strip('\n') or
+                    ('\n' in m.group() and not m.group(2).strip('=-|:+'))
+                ):
                     break
                 id = m.group(1).strip().lower()
                 link = m.group(2).lstrip('<').rstrip('>')
